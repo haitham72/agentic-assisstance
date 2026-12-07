@@ -11,10 +11,17 @@ Instead of letting an LLM write SQL, the model fills a strict Pydantic `QuerySpe
 - **Local or Cloud Audio:** `mlx-whisper` + Kokoro EN / macOS `say` AR locally, or Google Cloud Speech-to-Text + Text-to-Speech in Cloud mode.
 - **Verified Accuracy (`qwen/qwen3.5-9b`, Instant):** **51/51** on the golden set (~2.1 s avg, 0 wrong numbers across consecutive sequential runs) and **20/20** on the held-out G3 paraphrase set (~1.8 s avg).
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design, [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md) for the HTTP API, and [CLAUDE.md](CLAUDE.md) for development rules.
+See [SETUP.md](SETUP.md) for the complete install & run guide, [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design, [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md) for the HTTP API, and [CLAUDE.md](CLAUDE.md) for development rules.
 
 ## Quick Start
 
+**One-shot command** (installs missing deps, builds DB if needed, starts Kokoro, backend `:8765`, and React UI `:5190`):
+```bash
+./start.sh
+```
+*(Pass `--install` to force reinstall, `--rebuild-db` to regenerate `data/assistance.db`, or `--check` to run the 6-scenario smoke check.)*
+
+Or run the steps manually:
 ```bash
 # 1. Install dependencies & start local English TTS
 uv sync
@@ -38,6 +45,8 @@ Open `http://127.0.0.1:5190` in Chrome (desktop or iPhone device mode).
 
 | Path | Contents |
 |---|---|
+| `start.sh` | One-shot install, database build, and launcher (`:8031`, `:8765`, `:5190`) |
+| `SETUP.md` | Complete install, `.env`, service startup, and troubleshooting guide |
 | `ARCHITECTURE.md` | System architecture, switches, data model, security & verification |
 | `CLAUDE.md` | Engineering rules and development commands |
 | `Plan/` | Live specs: `API_CONTRACT.md` and `INTAKE_EXTRACTION.md` |
