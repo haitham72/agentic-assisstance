@@ -26,6 +26,18 @@ def load_expected():
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
+def load_holdout():
+    """golden/holdout.json: the held-back reworded questions, written by someone else for the final gate.
+    ONLY called when a run is started with the explicit holdout flag (scripts/run_matrix.py --holdout).
+    A paraphrase points to its independent oracle entry with paraphrase_of. Inline expected
+    entries are also accepted. Never read the real holdout from tests, prompts or tuning scripts."""
+    items = json.loads((GOLDEN / "holdout.json").read_text(encoding="utf-8"))
+    questions = [{"id": q["id"], "question": q["question"], "follow_up_of": q.get("follow_up_of")} for q in items]
+    oracle = load_expected()
+    expected = {q["id"]: q["expected"] if "expected" in q else oracle[q["paraphrase_of"]] for q in items}
+    return questions, expected
+
+
 def select(count, seed, questions=None, expected=None):
     """Ids with expected answers: all, or `count` picked with Random(seed). Returns sorted ids."""
     expected = expected if expected is not None else load_expected()
@@ -51,7 +63,7 @@ def plan(ids, questions=None):
 def expected_summary(exp):
     if exp["kind"] == "value":
         return ", ".join(str(v) for v in exp["values"])
-    if exp["kind"] in ("rows", "contains_row"):
+    if exp["kind"] in ("rows", "rows_unordered", "contains_row"):
         return ("contains: " if exp["kind"] == "contains_row" else "") + "; ".join(" - ".join(str(x) for x in r) for r in exp["rows"]) or "(no rows)"
     return "clarify: " + ", ".join(exp["candidates"])
 
@@ -132,10 +144,13 @@ def run_bench(run_id, complete=None, report_dir=None):
     st = RUNS[run_id]
     report_dir = Path(report_dir or REPORTS)
     try:
-        exp = load_expected()
-        qs = {q["id"]: q for q in load_questions()}
+        if st.get("holdout"):
+            questions, exp = load_holdout()
+        else:
+            questions, exp = load_questions(), load_expected()
+        qs = {q["id"]: q for q in questions}
         ids = select(st["count"], st["seed"], expected=exp)      # same questions for every combo
-        units = plan(ids)
+        units = plan(ids, questions)
         for c in st["combos"]:
             c["total"] = len(ids)
         by_combo = {}
@@ -167,7 +182,8 @@ def _rel(path):
     return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
 
 
-def start(count, seed, models, budgets, complete=None, report_dir=None, loaded=None, parallel_models=False):
+def start(count, seed, models, budgets, complete=None, report_dir=None, loaded=None, parallel_models=False,
+          holdout=False):
     """models=None -> every model loaded right now, read ONCE here (never per question).
     budgets: reasoning-token budgets (ints) and/or "adaptive"."""
     if models is None:
@@ -180,7 +196,7 @@ def start(count, seed, models, budgets, complete=None, report_dir=None, loaded=N
                "passed": 0, "wrong_numbers": 0, "avg_ms": None, "avg_reasoning_tokens": None,
                "report_path": None} for m in models for t in budgets]
     RUNS[run_id] = {"status": "running", "seed": seed, "count": count, "combos": combos, "results": [],
-                    "summary_path": None, "started": now, "parallel_models": parallel_models}
+                    "summary_path": None, "started": now, "parallel_models": parallel_models, "holdout": holdout}
     if not combos:
         RUNS[run_id].update(status="error", error="no models to run (is LM Studio reachable?)")
         return run_id

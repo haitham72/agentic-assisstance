@@ -180,10 +180,11 @@ The Sheikh asks "what did we give him?". The answer says "9 grants, AED 47,000 i
 ## Phase 3: the demo app
 - **Stack:** React + Vite, a mobile web view (not iOS), built from `Plan/DESIGN.md`. It talks to the same backend. The UI agent (Codex CLI, Luna, high effort) builds it.
 - **Audio first:** push to talk, then speech-to-text (local, Whisper-class, English and Arabic), then `/api/ask`, then the answer spoken back.
-- **LLM provider is switchable:**
-  - Demo default: a **cloud model through Codex on the machine hosting the app**.
-  - "Local Qwen" stays a one-click alternative.
-  - The cloud model only ever sees the question and the schema. Database rows never leave the machine, because Python writes the answer.
+- **Two switches, as in HAV:**
+  - **Model:** Local (Qwen in LM Studio) or Cloud (**Codex CLI**, signed in on this machine).
+  - **Audio:** Local (Whisper for speech-to-text; Kokoro for English speech, macOS Arabic voice for Arabic) or Cloud (**Google Cloud STT and TTS**).
+  - **No OpenAI API anywhere.** The Google keys are in `.env` (git-ignored), copied from `.env.hav` at the user's request.
+- **Where it runs:** for now, a desktop browser in phone format (Chrome DevTools device mode, or the centred phone frame). Later: the web app hosted on Vercel + Supabase (Postgres, which works through SQLAlchemy), and then a native iOS build.
 - **The answer screen:** shows the spoken answer, then the `block` visual, then evidence cards. Tapping a card opens the request and its documents.
 
 ## Not in this phase

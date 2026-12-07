@@ -10,7 +10,7 @@ Ported from the original synthetic-data draft with the 7 fixes from START_HERE s
 plus one deterministic fixture (see RECENT_FIXTURE) so a non-P001..P006 person
 always has 3+ requests in the last 30 days.
 """
-import csv, os, random, sys, uuid
+import csv, json, os, random, sys, uuid
 from datetime import datetime, timedelta
 
 NS = uuid.UUID("6f9619ff-8b86-d011-b42d-00c04fc964ff")
@@ -407,7 +407,7 @@ def finalize(all_rows, refunds):
     return order, refunds
 
 
-def generate(out_dir=OUT):
+def generate(out_dir=OUT, briefs_dir=None):
     random.seed(42)
     SEQ.clear()
     os.makedirs(out_dir, exist_ok=True)
@@ -419,6 +419,14 @@ def generate(out_dir=OUT):
     refunds = fx_refunds + bulk_refunds(all_rows)
     all_rows += gap_fixture_rows()
     all_rows, refunds = finalize(all_rows, refunds)
+    people_info = []
+    for ref, en, ar, occ, reg, arch in PEOPLE:
+        gender, nat, eid = person_profile(ref, en)
+        people_info.append({"ref": ref, "occupation": occ, "gender": gender, "birth_year": int(eid.split("-")[1])})
+    from enrich_cases import enrich, make_briefs
+    for r in all_rows:
+        r["id"] = uid(f"purchase-{r['reference']}")
+    extra = enrich(all_rows, people_info)
 
     _write(f"{out_dir}/people.csv",
            ["id", "reference", "name_en", "name_ar", "occupation", "registered_at", "notes",
@@ -431,20 +439,36 @@ def generate(out_dir=OUT):
            ["id", "reference", "person_reference", "budget_id", "category", "subcategory",
             "description", "requested_amount", "approved_amount", "paid_amount", "status",
             "requested_at", "decided_at", "paid_at", "decision_note", "has_documents",
-            "created_by", "decided_by", "payment_voucher"],
+            "created_by", "decided_by", "payment_voucher", "story"],
            [[uid(f"purchase-{r['reference']}"), r["reference"], r["person"],
              BID[(str(r["requested_at"].year), r["category"])], r["category"], r["subcategory"],
              r["description"], r["requested"], r["approved"], r["paid"], r["status"],
              ts(r["requested_at"]), ts(r["decided_at"]), ts(r["paid_at"]),
              r["decision_note"], r["has_documents"], r["created_by"], r["decided_by"],
-             r["payment_voucher"]] for r in all_rows])
+             r["payment_voucher"], r["story"]] for r in all_rows])
     _write(f"{out_dir}/refunds.csv",
            ["id", "purchase_reference", "amount", "reason", "refunded_at"],
            [[uid(f"refund-{i}-{x['purchase_ref']}"), x["purchase_ref"], x["amount"],
              x["reason"], ts(x["refunded_at"])] for i, x in enumerate(refunds, 1)])
+    _write(f"{out_dir}/person_profiles.csv", ["person_reference", "profile_json"],
+           [[ref, json.dumps(h, ensure_ascii=False, sort_keys=True)] for ref, h in extra["households"].items()])
+    _write(f"{out_dir}/case_truth.csv", ["purchase_reference", "severity", "severity_reasons_json", "missing_info_json", "profile_json"],
+           [[ref, extra["severities"][ref][0], json.dumps(extra["severities"][ref][1]), json.dumps(extra["missing"][ref]),
+             json.dumps(t, ensure_ascii=False, sort_keys=True)] for ref, t in sorted(extra["truths"].items())])
+    _write(f"{out_dir}/request_tags.csv", ["purchase_reference", "tag"], extra["tags"])
+    _write(f"{out_dir}/attachments.csv", ["id", "purchase_reference", "kind", "path", "caption"],
+           [[a["id"], a["reference"], a["kind"], a["path"], a["caption"]] for a in extra["attachments"]])
+    if briefs_dir is not None:     # story briefs for the story writer (seed/story_briefs.jsonl)
+        briefs = make_briefs(all_rows, extra["truths"], extra["att_by_ref"])
+        os.makedirs(briefs_dir, exist_ok=True)
+        with open(f"{briefs_dir}/story_briefs.jsonl", "w", encoding="utf-8") as f:
+            for b in briefs:
+                f.write(json.dumps(b, ensure_ascii=False, sort_keys=True) + "\n")
     assert 1000 <= len(all_rows) <= 2000, f"purchase count {len(all_rows)}"
     return len(PEOPLE), len(all_rows), len(refunds)
 
 if __name__ == "__main__":
-    people, purchases, refunds = generate(sys.argv[1] if len(sys.argv) > 1 else OUT)
+    people, purchases, refunds = generate(sys.argv[1] if len(sys.argv) > 1 else OUT,
+                                          briefs_dir=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seed")
+                                          if len(sys.argv) <= 1 else None)
     print(f"people={people} purchases={purchases} refunds={refunds}")

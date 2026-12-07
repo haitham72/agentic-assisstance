@@ -5,7 +5,7 @@ The backend (`app/server.py`, FastAPI) serves `web/index.html` at `/` and the JS
 ## GET /api/model
 Returns the models loaded in LM Studio. The backend asks LM Studio **only when this endpoint is called**, never once per question. The page calls it once on load and again when the user clicks a ↻ refresh button. **No polling.**
 ```json
-{"lm_studio_ok": true, "active": "qwen/qwen3.5-9b", "loaded": ["qwen/qwen3.5-9b", "qwen3.5-4b"]}
+{"lm_studio_ok": true, "active": "qwen/qwen3.5-9b", "loaded": ["qwen/qwen3.5-9b", "qwen3.5-4b"], "cloud_model": "codex-cli", "cloud_ok": true}
 ```
 If LM Studio can't be reached: `{"lm_studio_ok": false, "active": null, "loaded": []}`.
 
@@ -66,7 +66,9 @@ Returns an **AskResult**. `reasoning_tokens` is how many reasoning tokens were a
           "payload": {"value": 9, "unit": "grants", "secondary": [{"label": "Total paid", "value": 47000, "unit": "AED"}]}}
 ```
 - `evidence.records` holds the requests behind the number, newest first, up to 20, with `total_records` giving the full count. It's `null` when the answer isn't about individual requests, for example a pure ranking. For a ranking, the rows are the evidence.
-- `block.kind` is one of `kpi`, `bar`, `donut`, `line`, `timeline` or `table`. The payloads:
+- `block.kind` is one of `kpi`, `bar`, `donut`, `line`, `timeline` or `table`.
+- **`spoken_summary`**: one deterministic sentence of at most 20 words in the question’s language, built by Python for TTS (no IDs, tables, or ISO date ranges) and sent to `/api/tts`.
+- **`suggestions`**: 2–3 follow-up questions shown as tappable chips, like ChatGPT. Python builds them from the QuerySpec's shape, never the LLM. Examples: "Break it down by category", "Compare with last year", "Show his documents", "Who else received the most?". Each one is `{"label", "question"}`. Tapping a chip sends `question` in the same session. The payloads:
   - `kpi`: `{value, unit, secondary[]}`
   - `bar` and `donut`: `{labels[], values[], unit}`
   - `line`: `{x[], series:[{name, values[]}], unit}`
@@ -165,7 +167,18 @@ These are deterministic screen data. **No LLM is involved**, and they all respon
 | `GET /api/people?q=` | `{"items": [{"person_reference", "name_en", "name_ar", "initials", "photo_url", "occupation", "total_paid_aed"}]}` |
 | `GET /api/people/{person_reference}?range=all\|7d\|30d\|90d` | `{"person": {"person_reference", "name_en", "name_ar", "initials", "photo_url", "occupation", "nationality", "emirates_id_masked"}, "total_assistance_aed", "requests_count", "by_category": [{"category", "label", "count", "amount_aed"}], "items": [RequestCard]}`. This is the Profile screen; `range` is the All Time / 7 / 30 / 90 days chips. |
 | `GET /files/{path}` | Static attachment images (the `url` values above) |
-| `POST /api/voice` (multipart field `audio`, webm/m4a/wav) | `{"text", "lang": "en"\|"ar", "ms"}`. Speech-to-text runs **locally**. The app then sends `text` to `/api/ask`. |
-| `POST /api/ask` | As above, with `evidence` and `block`. It also accepts `"provider": "local"\|"cloud"`, default `local`. With `local`, `model` names an LM Studio model; with `cloud`, the backend's configured cloud model is used. |
+| `POST /api/voice` (multipart field `audio`, webm/m4a/wav) | `{"text", "lang": "en"\|"ar", "ms", "engine"}`. The optional multipart fields are `audio_mode` (`local` by default, or `cloud`) and `lang` (`en`, `ar`, or `auto` by default). Google Cloud Speech-to-Text v1 uses en-US with English-only hints for `en`, or ar-AE with Arabic-only hints for `ar`. Only `auto` enables ar-AE as an alternative to en-US and sends hints in both languages. Cloud errors fall back to local mlx-whisper. The app then sends `text` to `/api/ask`. |
+| `POST /api/ask` | As above, with `evidence` and `block`. It also takes `"llm": "local"|"cloud"` (default `local`). `local` means Qwen in LM Studio, with `model` naming the loaded model. `cloud` means the **Codex CLI** signed in on this machine (`codex exec` with `--output-schema`), and `model` is ignored. **No OpenAI API is used anywhere.** Thinking modes apply to local only; cloud uses Codex's own setting. If cloud fails or times out (10 s), it falls back once to local and the result is marked `"fallback": "local"`. The result always reports `llm` and `model`. Every answer also carries `suggestions` (see below). With `local`, `model` names an LM Studio model; with `cloud`, the backend's configured cloud model is used. |
 
-Spoken replies use the browser's `speechSynthesis` (English or Arabic voice, matching the answer language). No endpoint is needed.
+| `POST /api/tts` `{"text", "lang": "en"\|"ar", "audio_mode": "local"\|"cloud"}` | `audio/mpeg`. `local`: Kokoro (our own container) for English, and macOS `say` with the Arabic voice for Arabic, because Kokoro has no Arabic. `cloud`: **Google Cloud Text-to-Speech v1**, with voices from `GOOGLE_TTS_VOICE_EN` and `GOOGLE_TTS_VOICE_AR`. Any failure, or anything over 2 s, returns **204**; the app stays silent (never use browser `speechSynthesis`). |
+| `GET /api/health` | `{"ok", "llm_local_loaded": [...], "llm_cloud": {"model", "ok"}, "stt": {"local", "cloud"}, "tts": {"local", "cloud"}, "warm": true}`, where each sub-field is a boolean or a short status.. The app shows a small status dot. |
+
+**Speaking the answer (the app's job):** only auto-speak answers to **voice** questions (typed questions stay silent unless the user taps the Replay button). Send `answer.spoken_summary` (never full tables/lists) to `/api/tts` with a 2.5 s timeout. If it returns anything other than 200 or times out, stay silent — **never** fall back to the browser's `speechSynthesis`. The demo must never wait on audio or play robotic browser speech.
+
+**Time limits (backend):** STT 5 s, LLM 8 s on Instant, TTS 2 s. A stage that exceeds its limit returns an honest error state, never a hang.
+
+**The two switches in the app's Settings (as in HAV):**
+- **Model: Local | Cloud**, sent as `llm` with every /api/ask. Local also shows the dropdown of loaded Qwen models.
+- **Audio: Local | Cloud**, sent as `audio_mode` to /api/voice and /api/tts.
+
+Both default to Local and are remembered in localStorage. **Thinking: Instant | Medium | High** is separate, and always starts on Instant.

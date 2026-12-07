@@ -1,14 +1,14 @@
 """FastAPI server (port 8765). Endpoints follow Plan/API_CONTRACT.md."""
 from pathlib import Path
-from typing import Optional, Union
+from typing import Literal, Optional, Union
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
-from app import agent, bench, llm, screens, voice
+from app import agent, bench, llm, screens, tts, voice
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="People Assistance")
@@ -25,7 +25,7 @@ class AskBody(BaseModel):
     thinking: Union[str, bool] = "instant"     # instant | medium | high (old page: false/true)
     thinking_budget: Optional[Union[int, str]] = None   # integer 0..1000 or "adaptive" (bench/experiments)
     model: Optional[str] = None            # required for provider local (an LM Studio model name)
-    provider: str = "local"                # local | cloud
+    llm: str = "local"                     # local (Qwen in LM Studio) | cloud (Codex CLI, falls back to local)
 
 
 class ChooseBody(BaseModel):
@@ -57,18 +57,19 @@ def index():
 @app.get("/api/model")
 def model():
     loaded, ok = llm.loaded_models()
-    return {"lm_studio_ok": ok, "active": loaded[0] if loaded else None, "loaded": loaded}
+    return {"lm_studio_ok": ok, "active": loaded[0] if loaded else None, "loaded": loaded,
+            "cloud_model": llm.cloud_model(), "cloud_ok": llm.cloud_available()}
 
 
 @app.post("/api/ask")
 def ask(body: AskBody):
-    if body.provider not in ("local", "cloud"):
-        raise HTTPException(422, "provider must be local or cloud")
+    if body.llm not in ("local", "cloud"):
+        raise HTTPException(422, "llm must be local or cloud")
     try:
         budget = llm.resolve_thinking(body.thinking_budget if body.thinking_budget is not None else body.thinking)
     except ValueError as e:
         raise HTTPException(422, str(e))
-    return agent.ask(body.session_id, body.question, budget, body.model, provider=body.provider)
+    return agent.ask(body.session_id, body.question, budget, body.model, llm_choice=body.llm)
 
 
 @app.post("/api/choose")
@@ -173,10 +174,29 @@ def person(person_reference: str, range: str = "all", role: str = "staff"):
     return out
 
 
+WARM = {"models": {}, "done": False}   # model id -> seconds of its warm-up call
+
+
+def _warm_everything():
+    """Whisper once, then one tiny LLM call per loaded LM Studio model, so the first question is not cold."""
+    import time
+    _safe(voice.warm_up)
+    loaded, _ = llm.loaded_models()
+    for m in loaded:
+        t = time.perf_counter()
+        try:
+            llm.complete_json([{"role": "user", "content": "Reply with {}"}], {"type": "object"}, 0, m, timeout=60)
+            WARM["models"][m] = round(time.perf_counter() - t, 2)
+        except Exception:
+            WARM["models"][m] = None
+    WARM["loaded"] = loaded
+    WARM["done"] = True
+
+
 @app.on_event("startup")
-def _warm_stt():
+def _startup():
     import threading
-    threading.Thread(target=lambda: _safe(voice.warm_up), daemon=True).start()
+    threading.Thread(target=_warm_everything, daemon=True).start()
 
 
 def _safe(fn):
@@ -186,11 +206,40 @@ def _safe(fn):
         pass            # the first /api/voice call will report the real error
 
 
+@app.get("/api/health")
+def health():
+    loaded = WARM.get("loaded")
+    if loaded is None:
+        loaded, _ = llm.loaded_models()
+    cloud = llm.cloud_available()
+    return {"ok": bool(loaded) or cloud, "llm_local_loaded": loaded,
+            "llm_cloud": {"model": llm.cloud_model(), "ok": cloud},
+            "stt": {"local": voice.is_ready(), "cloud": voice.cloud_stt_configured()},
+            "tts": {"local": tts.local_ready(), "cloud": tts.cloud_configured()},
+            "warm": bool(WARM["done"] and voice.is_ready() and all(v is not None for v in WARM["models"].values()))}
+
+
+class TtsBody(BaseModel):
+    text: str
+    lang: str = "en"
+    audio_mode: str = "local"
+
+
+@app.post("/api/tts")
+def tts_endpoint(body: TtsBody):
+    audio = tts.synthesize(body.text, body.lang, body.audio_mode)
+    if audio is None:
+        return Response(status_code=204)
+    return Response(content=audio, media_type="audio/mpeg")
+
+
 @app.post("/api/voice")
-async def voice_endpoint(audio: UploadFile = File(...)):
+async def voice_endpoint(audio: UploadFile = File(...), audio_mode: str = Form("local"),
+                         lang: Literal["en", "ar", "auto"] = Form("auto")):
     import os
     data = await audio.read()
     try:
-        return voice.transcribe_bytes(data, os.path.splitext(audio.filename or "")[1])
+        return voice.transcribe_bytes(data, os.path.splitext(audio.filename or "")[1], audio_mode, lang=lang)
     except voice.VoiceError as e:
-        raise HTTPException(422, str(e))
+        return JSONResponse(status_code=504 if e.timeout else 422,
+                            content={"status": "error", "stage": "stt", "message": str(e)})

@@ -25,7 +25,7 @@ Database contract
   distinct person ids and references.
 - Views read as_of from app_config (never SQLite 'now').
 """
-import csv, sys
+import csv, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -104,7 +104,22 @@ purchases = Table("purchases", md,
     Index("ix_purchases_person_decided", "person_id", "decided_at"),
     Index("ix_purchases_category_paid", "category", "paid_at"),
     Index("ix_purchases_status", "status"))
-attachments = Table("attachments", md,      # empty until Phase 2b
+person_profiles = Table("person_profiles", md,      # household profile per person (ground truth, synthetic)
+    Column("person_id", Text, ForeignKey("people.id"), primary_key=True),
+    Column("profile_json", Text, nullable=False))
+case_truth = Table("case_truth", md,                # ground-truth CaseProfile v1 per request; severity/missing_info from Python rules
+    Column("request_id", Text, ForeignKey("purchases.id"), primary_key=True),
+    Column("severity", Integer, nullable=False),
+    Column("severity_reasons_json", Text, nullable=False),
+    Column("missing_info_json", Text, nullable=False),
+    Column("profile_json", Text, nullable=False),
+    CheckConstraint("severity BETWEEN 1 AND 5"))
+request_tags = Table("request_tags", md,            # controlled vocabulary, derived from the truth profile
+    Column("request_id", Text, ForeignKey("purchases.id"), nullable=False),
+    Column("tag", Text, nullable=False),
+    UniqueConstraint("request_id", "tag"),
+    Index("ix_request_tags_tag", "tag"))
+attachments = Table("attachments", md,
     Column("id", Text, primary_key=True),
     Column("request_id", Text, ForeignKey("purchases.id"), nullable=False),
     Column("kind", Text, nullable=False),
@@ -240,7 +255,24 @@ def _none(v):
     return v if v != "" else None
 
 
-def load(data_dir=None, db_path=DB_PATH):
+def _read_optional(path, convert):
+    return _read(path, convert) if Path(path).exists() else []
+
+
+def long_stories(seed_dir=None):
+    """seed/long_stories.jsonl ({brief_id, request_id, lang, text}) when present: request_id -> text."""
+    p = Path(seed_dir or ROOT / "seed") / "long_stories.jsonl"
+    if not p.exists():
+        return {}
+    out = {}
+    for line in p.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            j = json.loads(line)
+            out[j["request_id"]] = j["text"]
+    return out
+
+
+def load(data_dir=None, db_path=DB_PATH, seed_dir=None):
     data_dir = Path(data_dir) if data_dir else ROOT / "data"
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -261,12 +293,29 @@ def load(data_dir=None, db_path=DB_PATH):
         "decided_at": _none(r["decided_at"]), "paid_at": _none(r["paid_at"]),
         "decision_note": _none(r["decision_note"]), "has_documents": int(r["has_documents"]),
         "created_by": r["created_by"], "decided_by": _none(r["decided_by"]),
-        "payment_voucher": _none(r["payment_voucher"])})
+        "payment_voucher": _none(r["payment_voucher"]), "story": _none(r["story"])})
     purchase_id = {r["reference"]: r["id"] for r in purchase_rows}
     refund_rows = _read(data_dir / "refunds.csv", lambda r: {
         "id": r["id"], "purchase_id": purchase_id[r["purchase_reference"]],
         "amount": int(r["amount"]), "reason": r["reason"], "refunded_at": r["refunded_at"]})
 
+    stories = long_stories(seed_dir)
+    for r in purchase_rows:
+        if r["id"] in stories:
+            r["story"] = stories[r["id"]]
+    extra = {
+        "person_profiles": _read_optional(data_dir / "person_profiles.csv", lambda r: {
+            "person_id": person_id[r["person_reference"]], "profile_json": r["profile_json"]}),
+        "case_truth": _read_optional(data_dir / "case_truth.csv", lambda r: {
+            "request_id": purchase_id[r["purchase_reference"]], "severity": int(r["severity"]),
+            "severity_reasons_json": r["severity_reasons_json"], "missing_info_json": r["missing_info_json"],
+            "profile_json": r["profile_json"]}),
+        "request_tags": _read_optional(data_dir / "request_tags.csv", lambda r: {
+            "request_id": purchase_id[r["purchase_reference"]], "tag": r["tag"]}),
+        "attachments": _read_optional(data_dir / "attachments.csv", lambda r: {
+            "id": r["id"], "request_id": purchase_id[r["purchase_reference"]], "kind": r["kind"], "path": r["path"],
+            "caption": r["caption"]}),
+    }
     eng = rw_engine(db_path)
     with eng.begin() as conn:
         md.create_all(conn)
@@ -275,6 +324,10 @@ def load(data_dir=None, db_path=DB_PATH):
         conn.execute(insert(budgets), budget_rows)
         conn.execute(insert(purchases), purchase_rows)
         conn.execute(insert(refunds), refund_rows)
+        for tbl, name in ((person_profiles, "person_profiles"), (case_truth, "case_truth"),
+                          (request_tags, "request_tags"), (attachments, "attachments")):
+            if extra[name]:
+                conn.execute(insert(tbl), extra[name])
         conn.exec_driver_sql(VIEW_ASSISTANCE)
         conn.exec_driver_sql(VIEW_PEOPLE)
     eng.dispose()

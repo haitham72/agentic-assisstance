@@ -31,6 +31,7 @@ def compare(expected: dict, actual):
     contains_row: every expected row appears (as a multiset of values) in some actual row.
     rows:    actual = rows; same row count, each expected row's values appear in the actual row at
              the same position (as a multiset: column order inside a row does not matter).
+    rows_unordered: same as rows, ignoring row order (each expected row matches a distinct actual row).
     clarify: actual = list of person references; same set as expected candidates.
     """
     kind = expected["kind"]
@@ -48,6 +49,22 @@ def compare(expected: dict, actual):
             if not any(_all_present(e, a) for a in rows):
                 return False, f"no actual row contains {e}"
         return True, ""
+    if kind == "rows_unordered":
+        if len(rows) != len(expected["rows"]):
+            return False, f"expected {len(expected['rows'])} rows, got {len(rows)}"
+        used = [False] * len(rows)
+        def _match(idx):
+            if idx == len(expected["rows"]):
+                return True
+            e = expected["rows"][idx]
+            for j, a in enumerate(rows):
+                if not used[j] and _all_present(e, a):
+                    used[j] = True
+                    if _match(idx + 1):
+                        return True
+                    used[j] = False
+            return False
+        return (True, "") if _match(0) else (False, "unordered rows do not match")
     if kind == "rows":
         if len(rows) != len(expected["rows"]):
             return False, f"expected {len(expected['rows'])} rows, got {len(rows)}"

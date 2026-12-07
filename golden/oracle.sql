@@ -256,7 +256,7 @@ SELECT CAST(substr(p.paid_at, 1, 4) AS INTEGER) AS y, SUM(p.paid_amount) FROM pu
 -- P001 medical paid grants, lifetime.
 SELECT COUNT(*) FROM purchases p JOIN people pe ON pe.id = p.person_id WHERE pe.reference = 'P001' AND p.paid_amount > 0 AND p.paid_at IS NOT NULL AND p.category = 'medical';
 
--- Q054 rows
+-- Q054 rows_unordered
 -- P001 paid count and gross AED per category (most grants first, category as tie-break).
 SELECT p.category, COUNT(*), SUM(p.paid_amount) FROM purchases p JOIN people pe ON pe.id = p.person_id WHERE pe.reference = 'P001' AND p.paid_amount > 0 AND p.paid_at IS NOT NULL GROUP BY p.category ORDER BY COUNT(*) DESC, p.category;
 

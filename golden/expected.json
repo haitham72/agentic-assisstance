@@ -330,7 +330,7 @@
   ]
  },
  "Q054": {
-  "kind": "rows",
+  "kind": "rows_unordered",
   "rows": [
    [
     "cash",

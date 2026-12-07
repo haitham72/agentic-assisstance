@@ -6,12 +6,12 @@ Every SQL statement in the app comes from here. Columns come from the allowliste
 from datetime import date
 from typing import NamedTuple, Optional
 
-from sqlalchemy import Integer, and_, case, cast, distinct, func, or_, select, true
+from sqlalchemy import Integer, and_, case, cast, distinct, exists, func, or_, select, true
 from sqlalchemy.dialects import sqlite
 
 from app import dates
 from app.db import AS_OF, ro_engine
-from app.metrics import A, GAP_KINDS, METRICS, MONTH_OF, YEAR_OF
+from app.metrics import A, GAP_KINDS, METRICS, MONTH_OF, RT, YEAR_OF
 from app.schema import QuerySpec
 
 LIST_COLUMNS = ["reference", "requested_date", "decided_date", "paid_date", "category",
@@ -46,6 +46,9 @@ def _base_where(spec, person_id, src):
         v = getattr(spec.filters, name)
         if v is not None:
             conds.append(src.c[name] == v)
+    for i, tag in enumerate(spec.filters.tags):     # request must carry every listed tag
+        rt = RT.alias(f"tag_filter_{i}")           # aliased: group_by tag joins RT itself
+        conds.append(exists().where(and_(rt.c.request_id == src.c.assistance_id, rt.c.tag == tag)))
     return conds
 
 
@@ -133,6 +136,8 @@ def build(spec: QuerySpec, person_id: Optional[str] = None, as_of_date: Optional
     else:
         if spec.group_by in ("category", "subcategory"):
             key_cols = [src.c[spec.group_by]]
+        elif spec.group_by == "tag":       # a request counts once per tag it carries
+            key_cols = [RT.c.tag]
         elif spec.group_by == "month":
             key_cols = [src.c[MONTH_OF[first.date]]]
         elif spec.group_by == "year":
@@ -161,7 +166,8 @@ def build(spec: QuerySpec, person_id: Optional[str] = None, as_of_date: Optional
                       pct.label(f"{m.name}_pct_change")]
             columns += [f"{m.name}_previous", f"{m.name}_difference", f"{m.name}_pct_change"]
     labeled_keys = [c.label(n) for c, n in zip(key_cols, key_names)]
-    stmt = select(*labeled_keys, *exprs).select_from(src)
+    stmt = select(*labeled_keys, *exprs).select_from(
+        src.join(RT, RT.c.request_id == src.c.assistance_id) if spec.group_by == "tag" else src)
     if where:
         stmt = stmt.where(and_(*where))
     if not group_cols:

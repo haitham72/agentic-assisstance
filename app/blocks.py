@@ -5,7 +5,7 @@ line (group by month or year) / timeline (list or gaps mode) / table (anything e
 """
 from app.metrics import LABELS, METRICS, unit
 
-_COUNT_UNITS = {"paid_count": "grants", "distinct_recipients": "people"}
+_COUNT_UNITS = {"paid_count": "grants", "distinct_recipients": "people", "distinct_people": "people"}
 
 
 def unit_label(metric):
@@ -54,7 +54,7 @@ def make_block(spec, res, period):
                {"label": "Change", "value": d[f"{first}_pct_change"], "unit": "%"}]
         return {"kind": "kpi", "title": title, "subtitle": sub,
                 "payload": {"value": d[first], "unit": unit_label(first), "secondary": sec}}
-    if spec.group_by in ("person", "category", "subcategory") and not spec.compare_to and not spec.having:
+    if spec.group_by in ("person", "category", "subcategory", "tag") and not spec.compare_to and not spec.having:
         labels = [f"{r[1]} ({r[0]})" if spec.group_by == "person" else str(r[0]) for r in rows]
         vi = cols.index(first)
         kind = "donut" if spec.show_share else "bar"

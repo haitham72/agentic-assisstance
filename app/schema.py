@@ -4,6 +4,7 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StrictStr, model_validator
 
 from app.dates import DateRange
+from app.case_truth import TAGS
 from app.metrics import DATE_KINDS, GAP_KINDS, METRICS
 
 MetricName = Literal[tuple(METRICS)]
@@ -12,6 +13,7 @@ Subcategory = Literal[
     "family_support", "rent", "school_fees", "debt", "emergency",
     "treatment", "medication", "surgery", "rehabilitation",
     "equipment", "small_business_supplies", "training", "workspace"]
+Tag = Literal[tuple(TAGS)]
 Status = Literal["pending", "on_hold", "approved", "paid", "rejected", "cancelled"]
 
 
@@ -37,6 +39,7 @@ class Filters(_Strict):
     status: Optional[Status] = None
     nationality: Optional[StrictStr] = Field(default=None, max_length=40)   # stored/filterable; never in a score
     gender: Optional[Literal["male", "female"]] = None
+    tags: list[Tag] = Field(default_factory=list, max_length=3)    # the request must have ALL of these tags
 
 
 class Having(_Strict):
@@ -52,7 +55,7 @@ class QuerySpec(_Strict):
     metrics: list[MetricName] = Field(max_length=4)   # required; [] only for list mode
     period: DateRange                       # required: no time wording means preset all_time
     filters: Filters = Field(default_factory=Filters)
-    group_by: Literal["none", "person", "category", "subcategory", "month", "year"] = "none"
+    group_by: Literal["none", "person", "category", "subcategory", "tag", "month", "year"] = "none"
     # Adds previous / difference / pct_change columns per metric for the comparison window.
     # Grouped results: add a pct_of_total column (first metric's share of the sum over all groups).
     # Keep only groups whose metric passes every clause (SQL HAVING). Needs group_by.

@@ -36,4 +36,6 @@ uv run pytest -q                           # tests build their own data in a tem
 uv run uvicorn app.server:app --port 8765  # API + web/index.html on http://127.0.0.1:8765
 uv run python -m app.agent "question" --model qwen3.5-4b [--think]   # ask one question from the CLI
 ```
+uv run python scripts/demo_check.py --model qwen3.5-4b   # pre-demo check against a running server: health + 6 scenarios
+uv run python scripts/run_matrix.py all 42 0,200,500,adaptive   # bench matrix (sequential; never run two at once)
 Both scripts take optional paths: `generate_data.py [out_dir]`, `load_data.py [data_dir] [db_path]`.

@@ -1,5 +1,6 @@
 """question -> QuerySpec (one LLM call, at most one repair) -> person -> SQL -> template answer."""
 import json
+import re
 import sys
 import time
 from datetime import date
@@ -7,7 +8,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ValidationError
 
-from app import blocks, compiler, dates, llm, people
+from app import blocks, compiler, dates, llm, people, suggestions
 from app.db import AS_OF
 from app.metrics import LABELS, METRICS, unit
 from app.prompt import render_prompt, user_message
@@ -37,6 +38,10 @@ class AskResult(BaseModel):
     evidence: Optional[dict] = None       # request records behind the answer (None for rankings etc.)
     evidence_calls: int = 0               # separate from sql_calls; not part of the 2-call cap
     block: Optional[dict] = None          # which visual to show, chosen from the spec's shape
+    suggestions: list = []                # 2-3 follow-up chips [{"label", "question"}], built by Python
+    spoken_summary: str = ""              # concise TTS summary (never reads long tables/lists/IDs)
+    llm: str = "local"                    # which LLM answered: local (LM Studio Qwen) | cloud (Codex CLI)
+    fallback: Optional[str] = None        # "local" when a cloud call failed or timed out and local answered
 
 
 def _session(sid):
@@ -73,6 +78,8 @@ class _Run:
         self.evidence = None
         self.evidence_calls = 0
         self.block = None
+        self.suggestions = []
+        self.spoken_summary = ""
 
     def sql(self, fn, *a, **k):
         if self.sql_calls >= MAX_SQL_CALLS:
@@ -92,7 +99,8 @@ class _Run:
                          model=self.model, thinking=llm.budget_name(self.thinking), thinking_budget=self.thinking,
                          reasoning_tokens=self.reasoning_tokens, escalated=self.escalated,
                          thinking_effective=self.effective, error=error,
-                         evidence=self.evidence, evidence_calls=self.evidence_calls, block=self.block)
+                         evidence=self.evidence, evidence_calls=self.evidence_calls, block=self.block,
+                         suggestions=self.suggestions, spoken_summary=self.spoken_summary)
 
     def error(self, stage, message, steps=None):
         return self.result("error", f"Error ({stage}): {message}", steps=steps,
@@ -114,20 +122,45 @@ def fmt(v, u):
     return f"{int(v):,}"
 
 
-def _period_text(spec, label_full, metrics):
-    if all(not METRICS[m].uses_period for m in metrics):
-        return f"right now (as of {AS_OF_DATE.isoformat()})"
-    return label_full
+def _is_all_time(spec):
+    return spec.period.mode == "preset" and spec.period.preset == "all_time"
+
+
+def _when_clause(spec, label_full, metrics):
+    if metrics and all(not METRICS[m].uses_period for m in metrics):
+        return f" for right now (as of {AS_OF_DATE.isoformat()})"
+    if _is_all_time(spec):
+        return ""
+    return f" for {label_full}"
+
+
+def _filter_summary(spec):
+    f = spec.filters
+    parts = [getattr(f, k) for k in ("gender", "nationality", "category", "subcategory", "status") if getattr(f, k)]
+    parts += list(f.tags)
+    return ", ".join(p.replace("_", " ") for p in parts)
+
+
+def _metric_phrase(m, v):
+    u = unit(m)
+    if v is None:
+        return f"{LABELS[m]}: n/a (no data)"
+    if u in ("count", "aed"):
+        return f"{fmt(v, u)} {LABELS[m]}"
+    return f"{LABELS[m]}: {fmt(v, u)}"
 
 
 def render_answer(spec, person, label_full, res):
-    who = f"{person['name_en']} ({person['person_reference']})" if person else "Everyone"
-    when = _period_text(spec, label_full, spec.metrics)
+    who = f"{person['name_en']} ({person['person_reference']})" if person else None
+    prefix = f"{who}: " if who else ""
+    flt = _filter_summary(spec)
+    flt_txt = f" ({flt})" if flt else ""
     rows, cols = res.rows, res.columns
     if spec.mode == "list":
+        when_txt = "" if _is_all_time(spec) else f" for {label_full}"
         if not rows:
-            return f"{who}: no requests found for {when}."
-        head = f"{who}: {len(rows)}{'+' if res.truncated else ''} request(s) for {when}, newest first"
+            return f"{prefix}no requests found{flt_txt}{when_txt}."
+        head = f"{prefix}{len(rows)}{'+' if res.truncated else ''} request(s){flt_txt}{when_txt}, newest first"
         lines = []
         for r in rows[:TOP_SHOWN]:
             d = dict(zip(cols, r))
@@ -138,19 +171,21 @@ def render_answer(spec, person, label_full, res):
         more = f"\n(showing {TOP_SHOWN} of {len(rows)}{'+' if res.truncated else ''})" if len(rows) > TOP_SHOWN else ""
         return head + ":\n" + "\n".join(lines) + more
     if spec.mode == "gaps":
+        when_txt = "" if _is_all_time(spec) else f" for {label_full}"
         if not rows:
-            return f"{who}: no paid grants for {when}."
+            return f"{prefix}no paid grants{when_txt}."
         lines = [f"- {d}: " + ("first grant in the period" if g is None else f"{g} days after the previous grant")
                  for d, g in rows[:TOP_SHOWN * 5]]
-        return f"{who}: paid grants and gaps for {when}:\n" + "\n".join(lines)
+        return f"{prefix}paid grants and gaps{when_txt}:\n" + "\n".join(lines)
     names = [m for m in spec.metrics]
+    when_txt = _when_clause(spec, label_full, names)
     if spec.compare_to:
-        return _render_compare(spec, who, when, res, label_full)
+        return _render_compare(spec, who, label_full, res)
     if spec.group_by == "none":
-        parts = [f"{LABELS[m]} = {fmt(v, unit(m))}" for m, v in zip(names, rows[0])]
-        return f"{who}: " + "; ".join(parts) + f" for {when}."
+        parts = [_metric_phrase(m, v) for m, v in zip(names, rows[0])]
+        return f"{prefix}{'; '.join(parts)}{flt_txt}{when_txt}."
     if not rows:
-        return f"No matching records for {when}."
+        return f"No matching records{flt_txt}{when_txt}."
     nkeys = len(cols) - len(names)
     lines = []
     for i, r in enumerate(rows[:TOP_SHOWN], 1):
@@ -162,7 +197,7 @@ def render_answer(spec, person, label_full, res):
     first = LABELS[names[0]]
     tied = " (tied)" if spec.include_top_ties and len(rows) > 1 else ""
     more = f"\n(showing {TOP_SHOWN} of {len(rows)}{'+' if res.truncated else ''})" if len(rows) > TOP_SHOWN else ""
-    return f"By {spec.group_by}, {first}, for {when}{tied}:\n" + "\n".join(lines) + more
+    return f"By {spec.group_by}, {first}{flt_txt}{when_txt}{tied}:\n" + "\n".join(lines) + more
 
 
 def _compare_text(m, d):
@@ -172,12 +207,13 @@ def _compare_text(m, d):
             f"difference {fmt(d[f'{m}_difference'], u)}, change {pct}")
 
 
-def _render_compare(spec, who, when, res, label_full):
+def _render_compare(spec, who, label_full, res):
     pstart, pend, plabel = dates.comparison_window(spec.period, AS_OF_DATE, spec.compare_to)
-    head = f"{when} compared with {plabel}"
+    head = f"{label_full} compared with {plabel}"
+    prefix = f"{who}: " if who else ""
     if spec.group_by == "none":
         d = dict(zip(res.columns, res.rows[0]))
-        return f"{who}: " + "; ".join(_compare_text(m, d) for m in spec.metrics) + f" ({head})."
+        return f"{prefix}" + "; ".join(_compare_text(m, d) for m in spec.metrics) + f" ({head})."
     if not res.rows:
         return f"No matching records for {head}."
     lines = []
@@ -188,6 +224,165 @@ def _render_compare(spec, who, when, res, label_full):
         lines.append(f"{i}. {key}: " + "; ".join(_compare_text(m, d) for m in spec.metrics))
     more = f"\n(showing {TOP_SHOWN} of {len(res.rows)})" if len(res.rows) > TOP_SHOWN else ""
     return f"By {spec.group_by} ({head}):\n" + "\n".join(lines) + more
+
+
+_SPOKEN_PERIODS = {
+    "today": ("today", "اليوم"), "yesterday": ("yesterday", "أمس"),
+    "this_month": ("this month", "هذا الشهر"), "last_month": ("last month", "الشهر الماضي"),
+    "this_year": ("this year", "هذا العام"), "last_year": ("last year", "العام الماضي"),
+}
+_SPOKEN_GROUPS = {
+    "person": ("beneficiary", "beneficiaries", "المستفيدين"),
+    "category": ("category", "categories", "الفئات"),
+    "subcategory": ("subcategory", "subcategories", "الفئات الفرعية"),
+    "tag": ("case type", "case types", "أنواع الحالات"),
+    "month": ("month", "months", "الأشهر"),
+    "year": ("year", "years", "السنوات"),
+}
+_SPOKEN_CATEGORIES_AR = {"cash": "المساعدات النقدية", "medical": "المساعدات الطبية", "office": "المساعدات المكتبية"}
+_SPOKEN_METRICS_AR = {
+    "paid_count": "عدد المنح المدفوعة", "paid_aed": "إجمالي المدفوعات", "net_paid_aed": "صافي المدفوعات بعد الاستردادات",
+    "refunded_aed": "إجمالي المبالغ المستردة", "request_count": "عدد الطلبات", "requested_aed": "إجمالي المبالغ المطلوبة",
+    "approved_count": "عدد الطلبات الموافق عليها", "approved_aed": "إجمالي المبالغ المعتمدة",
+    "rejected_count": "عدد الطلبات المرفوضة", "pending_count": "عدد الطلبات المعلقة",
+    "on_hold_count": "عدد الطلبات قيد الانتظار", "pending_requested_aed": "إجمالي المبالغ المطلوبة في الطلبات المعلقة",
+    "partial_approval_count": "عدد الطلبات الموافق عليها جزئيًا", "approved_unpaid_aed": "إجمالي المبالغ المعتمدة غير المدفوعة",
+    "distinct_recipients": "عدد المستفيدين الذين تلقوا دفعات", "distinct_people": "عدد المستفيدين",
+    "approval_rate_pct": "نسبة الموافقة", "avg_gap_days": "متوسط الفترة بين المنح",
+    "min_gap_days": "أقصر فترة بين المنح", "max_gap_days": "أطول فترة بين المنح",
+    "largest_paid_aed": "أكبر منحة مدفوعة", "first_paid_date": "تاريخ أول منحة", "last_paid_date": "تاريخ آخر منحة",
+}
+_SPOKEN_MONTHS = (
+    ("January", "يناير"), ("February", "فبراير"), ("March", "مارس"), ("April", "أبريل"),
+    ("May", "مايو"), ("June", "يونيو"), ("July", "يوليو"), ("August", "أغسطس"),
+    ("September", "سبتمبر"), ("October", "أكتوبر"), ("November", "نوفمبر"), ("December", "ديسمبر"),
+)
+
+
+def _spoken_value(value, kind, ar):
+    if kind == "date":
+        day = date.fromisoformat(value)
+        return f"{day.day} {_SPOKEN_MONTHS[day.month - 1][ar]} {day.year}"
+    if kind == "aed":
+        return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"
+    if kind == "count":
+        return f"{value:,}"
+    return f"{value:g}"
+
+
+def _spoken_measure(value, kind, ar):
+    suffix = {
+        "aed": " درهم" if ar else " dirhams",
+        "days": " يومًا" if ar else " days",
+        "pct": " بالمئة" if ar else " percent",
+    }.get(kind, "")
+    return _spoken_value(value, kind, ar) + suffix
+
+
+def _spoken_phrase(spec, who, res, ar):
+    rows = res.rows
+    empty = "لا توجد سجلات مطابقة لهذا الطلب" if ar else "There are no matching records for that request"
+    if not rows:
+        return empty
+    count = len(rows)
+    if spec.mode in ("list", "gaps"):
+        is_list = spec.mode == "list"
+        if ar:
+            subject = f" ل{who}" if who else ""
+            what = "أحدث الطلبات" if is_list else "الفترات بين المنح المدفوعة"
+            if not is_list:
+                return f"أعرض{subject} الفترات بين {count} من المنح المدفوعة"
+            return f"أعرض {what}{subject}، وعددها {count}"
+        subject = f" for {who}" if who else ""
+        if is_list:
+            quantity = f"{count} latest requests" if count > 1 else "latest request"
+            return f"Here {'is' if count == 1 else 'are'} the {quantity}{subject}"
+        return (f"Here is the single paid grant{subject}" if count == 1
+                else f"Here are the intervals between {count} paid grants{subject}")
+
+    metric = spec.metrics[0]
+    kind = unit(metric)
+    pos = res.columns.index(metric)
+    if spec.group_by != "none":
+        singular, plural, group_ar = _SPOKEN_GROUPS[spec.group_by]
+        group = singular if count == 1 else plural
+        # A chronological series or a comparison is best introduced by its coverage.
+        if spec.group_by in ("month", "year") or spec.compare_to or kind == "date":
+            if ar:
+                return f"أعرض المقارنة حسب {group_ar}" if spec.compare_to else f"أعرض التفاصيل حسب {group_ar}، وعددها {count}"
+            return f"Here is the {'comparison' if spec.compare_to else 'breakdown'} across {count} {group}"
+        valued = [row for row in rows if row[pos] is not None]
+        if not valued:
+            return empty
+        lowest = spec.order == "asc"
+        lead = (min if lowest else max)(valued, key=lambda row: row[pos])
+        if spec.include_top_ties and count > 1:
+            return f"هناك تعادل بين {count} من النتائج" if ar else f"There is a tie across {count} results"
+        key = lead[1] if spec.group_by == "person" else str(lead[0]).replace("_", " ")
+        amount = _spoken_measure(lead[pos], kind, ar)
+        if ar:
+            key_ar = _SPOKEN_CATEGORIES_AR.get(key, key if spec.group_by == "person" else "النتيجة الأولى")
+            return f"أعرض تفاصيل {group_ar}، {'وأقلها' if lowest else 'وأبرزها'} {key_ar} بقيمة {amount}"
+        return f"Here is the breakdown across {count} {group}, with {key} {'lowest' if lowest else 'leading'} at {amount}"
+
+    values = dict(zip(res.columns, rows[0]))
+    metric = next((m for m in spec.metrics if values[m] is not None), None)
+    if metric is None or (not spec.compare_to and all(
+        values[m] is None or (unit(m) == "count" and values[m] == 0) for m in spec.metrics
+    )):
+        return empty
+    value, kind = values[metric], unit(metric)
+    amount = _spoken_measure(value, kind, ar)
+    period = _SPOKEN_PERIODS.get(getattr(spec.period, "preset", None))
+    when = f" {period[ar]}" if period and METRICS[metric].uses_period else ""
+    subject = (f" ل{who}" if ar else f" for {who}") if who else ""
+    label = _SPOKEN_METRICS_AR[metric] if ar else LABELS[metric].replace(" (%)", "")
+    if spec.compare_to:
+        previous = values[f"{metric}_previous"]
+        if previous is not None:
+            before = _spoken_value(previous, kind, ar)
+            return (f"بلغ {label}{subject} {amount} مقابل {before} في الفترة المقارنة" if ar
+                    else f"{label.capitalize()}{subject} was {amount}, compared with {before} in the comparison period")
+    filters = spec.filters
+    only_demographics = not any((filters.category, filters.subcategory, filters.nationality, filters.status))
+    if not who and only_demographics and metric == "distinct_people" and filters.gender == "female" and filters.tags == ["divorced"]:
+        return (f"بلغ عدد النساء المطلقات في السجلات {amount}{when}" if ar
+                else f"There {'is' if value == 1 else 'are'} {amount} divorced {'woman' if value == 1 else 'women'} in the records{when}")
+    if not who and only_demographics and not filters.gender and filters.tags == ["burn"]:
+        if metric == "request_count":
+            return f"بلغ عدد حالات الحروق {amount}{when}" if ar else f"The records show {amount} {'burn case' if value == 1 else 'burn cases'}{when}"
+        if metric == "distinct_people":
+            return f"بلغ عدد المستفيدين المصابين بحروق {amount}{when}" if ar else (
+                f"{amount} {'beneficiary had a burn case' if value == 1 else 'beneficiaries had burn cases'}{when}"
+            )
+    if ar:
+        return f"بلغ {label}{subject}{when} {amount}"
+    if metric == "paid_count" and who:
+        return f"Here is the summary for {who}: {amount} paid {'grant' if value == 1 else 'grants'}{when}"
+    if kind == "count":
+        if metric == "distinct_recipients":
+            return f"{amount} {'person received' if value == 1 else 'people received'} payments{subject}{when}"
+        if metric == "distinct_people":
+            return f"The records show {amount} matching {'person' if value == 1 else 'people'}{subject}{when}"
+        return f"The records show {amount} {label.removesuffix('s') if value == 1 else label}{subject}{when}"
+    label = {"paid_aed": "total paid", "net_paid_aed": "net paid after refunds", "requested_aed": "total requested",
+             "approved_aed": "total approved", "refunded_aed": "total refunded"}.get(metric, label)
+    verb = "was on" if kind == "date" else "was"
+    return f"The {label}{subject} {verb} {amount}{when}"
+
+
+def render_spoken(spec, person, res, *, ar=False):
+    """One short, grounded sentence for TTS using the rows already on screen."""
+    who = None
+    if person:
+        who = (person.get("name_ar") if ar else None) or person["name_en"]
+        who = " ".join(who.split())
+    phrase = _spoken_phrase(spec, who, res, ar)
+    if len(phrase.split()) > 20 and who:
+        phrase = _spoken_phrase(spec, None, res, ar)
+    if len(phrase.split()) > 20:
+        phrase = "إليك ملخص النتائج على الشاشة" if ar else "Here is the summary of the results on screen"
+    return phrase + "."
 
 
 def _json_safe(params):
@@ -221,7 +416,7 @@ def _get_spec(run, session_ctx, question, complete):
                           "Return the corrected QuerySpec JSON only."}]
 
 
-def _execute(run, spec, person_row, steps):
+def _execute(run, spec, person_row, steps, *, spoken_ar=False):
     """Run the compiled query for a resolved person (or none) and build the final result."""
     start, end, label = dates.resolve(spec.period, AS_OF_DATE)
     steps["resolved_period"] = {"label": label.split(" (")[0],
@@ -241,8 +436,10 @@ def _execute(run, spec, person_row, steps):
         run.evidence_calls = 0 if run.evidence is None else 1
         run.db_ms += round((time.perf_counter() - t) * 1000)
         run.block = blocks.make_block(spec, res, steps["resolved_period"])
+        run.suggestions = suggestions.build(spec)
     except Exception as e:
-        run.evidence, run.block = None, None
+        run.evidence, run.block, run.suggestions = None, None, []
+    run.spoken_summary = render_spoken(spec, person_row, res, ar=spoken_ar)
     return run.result("answer", render_answer(spec, person, label, res), steps=steps)
 
 
@@ -277,17 +474,19 @@ def needs_escalation(res):
             and res.steps.get("row_count") == 0)
 
 
-def ask(session_id, question, thinking="instant", model=None, complete=None, provider="local"):
+def ask(session_id, question, thinking="instant", model=None, complete=None, llm_choice="local"):
     """`thinking`: mode name, int budget, "adaptive" or the old bool. adaptive = answer with budget 0 and
     retry once with the medium budget only if needs_escalation() flags the first answer."""
+    if llm_choice == "cloud":
+        return _ask_cloud(session_id, question, thinking, model, complete)
     budget = llm.resolve_thinking(thinking)
     if budget != "adaptive":
-        return _ask_once(session_id, question, budget, model, complete, provider)
-    first = _ask_once(session_id, question, 0, model, complete, provider)
+        return _ask_once(session_id, question, budget, model, complete)
+    first = _ask_once(session_id, question, 0, model, complete)
     if not needs_escalation(first):
         first.thinking, first.thinking_budget = "adaptive", "adaptive"
         return first
-    second = _ask_once(session_id, question, llm.ADAPTIVE_RETRY_BUDGET, model, complete, provider)
+    second = _ask_once(session_id, question, llm.ADAPTIVE_RETRY_BUDGET, model, complete)
     second.thinking, second.thinking_budget, second.escalated = "adaptive", "adaptive", True
     second.timing_ms = {k: first.timing_ms.get(k, 0) + second.timing_ms.get(k, 0) for k in second.timing_ms}
     second.repairs += first.repairs
@@ -295,11 +494,27 @@ def ask(session_id, question, thinking="instant", model=None, complete=None, pro
     return second
 
 
-def _ask_once(session_id, question, thinking, model, complete, provider):
+def _ask_cloud(session_id, question, thinking, local_model, complete):
+    """Cloud first (10 s limit, billed); on any llm-stage failure fall back ONCE to the local model."""
+    budget = llm.resolve_thinking(thinking)
+    budget = 0 if budget == "adaptive" else budget
+    first = _ask_once(session_id, question, 0, llm.cloud_model(), complete or llm.complete_json_cloud)
+    first.llm = "cloud"
+    if not (first.status == "error" and (first.error or {}).get("stage") == "llm"):
+        return first
+    from app import settings
+    fb_model = local_model or settings.get("FALLBACK_LOCAL_MODEL")
+    if not fb_model:
+        return first
+    second = _ask_once(session_id, question, budget, fb_model, None)
+    second.llm, second.fallback = "local", "local"
+    second.timing_ms = {k: first.timing_ms.get(k, 0) + second.timing_ms.get(k, 0) for k in second.timing_ms}
+    return second
+
+
+def _ask_once(session_id, question, thinking, model, complete):
     """`model` goes straight to LM Studio; nothing here lists or picks models.
-    provider "cloud" answers through the Codex CLI on this machine (no model name needed)."""
-    if provider == "cloud":
-        complete, model = complete or llm.complete_json_cloud, model or llm.CLOUD_MODEL_NAME
+    The LLM is always local (LM Studio)."""
     complete = complete or llm.complete_json
     run = _Run(thinking)
     run.model = model
@@ -313,6 +528,7 @@ def _ask_once(session_id, question, thinking, model, complete, provider):
     steps = _steps(query_spec=_spec_json(spec))
     if spec.mode == "unsupported":      # honest "can't answer yet": no person lookup, no SQL
         return run.result("unsupported", f"I can't answer that yet: {spec.reason}", steps=steps)
+    spoken_ar = bool(re.search(r"[\u0621-\u064a]", question))
     person_row = None
     if spec.person is not None:
         try:
@@ -323,13 +539,13 @@ def _ask_once(session_id, question, thinking, model, complete, provider):
             who = _who(spec.person)
             return run.result("not_found", f"I couldn't find anyone matching '{who}'.", steps=steps)
         if len(found) > 1:
-            sess["pending"] = {"spec": spec, "model": model, "thinking": thinking}
+            sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar}
             who = _who(spec.person)
             return run.result("clarify", f"I found {len(found)} people matching '{who}'. Which one?",
                               candidates=[_public(p) for p in found], steps=steps)
         person_row = found[0]
         steps["person"] = _person_step(person_row)
-    result = _execute(run, spec, person_row, steps)
+    result = _execute(run, spec, person_row, steps, spoken_ar=spoken_ar)
     if result.status == "answer":
         _remember(session_id, spec, person_row)
     return result
@@ -348,7 +564,7 @@ def choose(session_id, person_reference):
         return run.result("not_found", f"I couldn't find anyone with reference '{person_reference}'.",
                           steps=_steps(query_spec=_spec_json(spec)))
     steps = _steps(query_spec=_spec_json(spec), person=_person_step(found[0]))
-    result = _execute(run, spec, found[0], steps)
+    result = _execute(run, spec, found[0], steps, spoken_ar=pending["spoken_ar"])
     if result.status == "answer":
         sess["pending"] = None
         _remember(session_id, spec, found[0])

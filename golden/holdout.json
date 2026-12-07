@@ -1,0 +1,122 @@
+[
+  {
+    "id": "H01",
+    "paraphrase_of": "Q001",
+    "question": "How many paid assistance grants has Ahmed Al Mansoori (P001) received altogether so far?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H02",
+    "paraphrase_of": "Q091",
+    "question": "And how many paid grants did he receive last year?",
+    "follow_up_of": "H01"
+  },
+  {
+    "id": "H03",
+    "paraphrase_of": "Q004",
+    "question": "Since he registered, how much money has Ahmed Al Mansoori (P001) received in total?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H04",
+    "paraphrase_of": "Q092",
+    "question": "And for this year alone, how much has he received?",
+    "follow_up_of": "H03"
+  },
+  {
+    "id": "H05",
+    "paraphrase_of": "Q030",
+    "question": "How much assistance has Ahmed Al Mansoori (P001) received over the past 12 months?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H06",
+    "paraphrase_of": "Q024",
+    "question": "How many grants did Ahmed Al Mansoori (P001) receive in the previous calendar month?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H07",
+    "paraphrase_of": "Q031",
+    "question": "Which beneficiary received the greatest total assistance this year?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H08",
+    "paraphrase_of": "Q045",
+    "question": "How many different people received assistance this year?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H09",
+    "paraphrase_of": "Q054",
+    "question": "Can you split Ahmed Al Mansoori’s (P001) assistance totals and counts by category?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H10",
+    "paraphrase_of": "Q061",
+    "question": "How many requests are pending right now?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H11",
+    "paraphrase_of": "Q071",
+    "question": "Compare the assistance paid to Ahmed Al Mansoori (P001) this year with the same stretch last year.",
+    "follow_up_of": null
+  },
+  {
+    "id": "H12",
+    "paraphrase_of": "Q087",
+    "question": "يا خوي، شكثر من المساعدات اللي استلمها أحمد المنصوري (P001) رجّعها؟",
+    "follow_up_of": null
+  },
+  {
+    "id": "H13",
+    "paraphrase_of": "Q088",
+    "question": "وبعد المبالغ المستردة، جم صافي المساعدة اللي وصلته لأحمد المنصوري (P001)؟",
+    "follow_up_of": null
+  },
+  {
+    "id": "H14",
+    "paraphrase_of": "Q090",
+    "question": "Show me the gross, refunded, and net amounts for medical grants paid this year.",
+    "follow_up_of": null
+  },
+  {
+    "id": "H15",
+    "paraphrase_of": "Q011",
+    "question": "For Ahmed Al Mansoori (P001), what was the average number of days between grants this year?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H16",
+    "paraphrase_of": "Q062",
+    "question": "What is the combined amount requested in all currently pending applications?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H17",
+    "paraphrase_of": "Q068",
+    "question": "How many applications received partial approval last year?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H18",
+    "paraphrase_of": "Q049",
+    "question": "What was paid month by month this year, counting months with no grants too?",
+    "follow_up_of": null
+  },
+  {
+    "id": "H19",
+    "paraphrase_of": "Q096",
+    "question": "منو أكثر شخص استلم مساعدات خلال هالشهر؟",
+    "follow_up_of": null
+  },
+  {
+    "id": "H20",
+    "paraphrase_of": "Q097",
+    "question": "بالنسبة لأحمد المنصوري (P001)، كم يوم بالمعدل بين كل منحة والثانية هالسنة؟",
+    "follow_up_of": null
+  }
+]

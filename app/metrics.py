@@ -45,6 +45,7 @@ _COLS = {
     "payment_voucher": Text, "gender": Text, "nationality": Text, "photo_url": Text,
     "story": Text, "attachments_count": Integer,
 }
+RT = table("request_tags", column("request_id", Text), column("tag", Text))
 A = table("v_exec_assistance", *[column(n, t) for n, t in _COLS.items()])
 
 # month/year grouping column that follows each date column
@@ -104,6 +105,8 @@ _m("approved_unpaid_aed", "AED approved but not yet paid, dated by decision date
    "sum", "decided_date", value="approved_unpaid_amount", where=_granted)
 _m("distinct_recipients", "Number of distinct people who were paid, dated by payment date.",
    "count_distinct", "paid_date", value="person_id", where=_paid)
+_m("distinct_people", "Number of distinct people (applicants) with matching requests of any status, dated by request date.",
+   "count_distinct", "requested_date", value="person_id")
 _m("approval_rate_pct", "Approval rate in percent: approved / (approved + rejected) among decided requests, dated by decision date; NULL when none were decided. Pending and cancelled are excluded.",
    "ratio_pct", "decided_date", where=_granted,
    den_where=lambda s: (s.c.is_granted == 1) | (s.c.status == "rejected"))
@@ -131,7 +134,7 @@ LABELS = {
     "rejected_count": "rejected requests", "pending_count": "pending requests", "on_hold_count": "on-hold requests",
     "pending_requested_aed": "requested in pending requests",
     "partial_approval_count": "partially approved requests", "approved_unpaid_aed": "approved but unpaid",
-    "distinct_recipients": "people paid", "avg_gap_days": "average gap between grants",
+    "distinct_recipients": "people paid", "distinct_people": "people", "avg_gap_days": "average gap between grants",
     "approval_rate_pct": "approval rate (%)", "min_gap_days": "shortest gap between grants", "max_gap_days": "longest gap between grants",
     "largest_paid_aed": "largest single grant", "first_paid_date": "first grant date", "last_paid_date": "last grant date",
 }

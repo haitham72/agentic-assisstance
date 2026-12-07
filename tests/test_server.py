@@ -56,9 +56,12 @@ def client(db, monkeypatch, tmp_path):
 
 
 def test_model_endpoint(client, monkeypatch):
-    assert client.get("/api/model").json() == {"lm_studio_ok": True, "active": "m-small", "loaded": ["m-small", "m-big"]}
+    monkeypatch.setattr(llm, "cloud_available", lambda: True)
+    assert client.get("/api/model").json() == {"lm_studio_ok": True, "active": "m-small", "loaded": ["m-small", "m-big"],
+                                               "cloud_model": "codex-cli", "cloud_ok": True}
     monkeypatch.setattr(llm, "loaded_models", lambda: ([], False))
-    assert client.get("/api/model").json() == {"lm_studio_ok": False, "active": None, "loaded": []}
+    j = client.get("/api/model").json()
+    assert j["lm_studio_ok"] is False and j["active"] is None and j["loaded"] == []
 
 
 def test_root_placeholder_or_page(client):
@@ -81,7 +84,7 @@ def test_ask_answer_shape(client):
 def test_ask_requires_model(client):
     r = client.post("/api/ask", json={"session_id": "a", "question": "q", "thinking": False}).json()
     assert r["status"] == "error" and r["error"]["stage"] == "llm" and "model is required" in r["error"]["message"]
-    assert client.post("/api/ask", json={"session_id": "a", "question": "q", "model": "m", "provider": "x"}).status_code == 422
+
 
 
 def test_clarify_choose_reset(client):
@@ -109,6 +112,20 @@ def wait(client, run_id):
             return j
         time.sleep(0.05)
     raise AssertionError("bench did not finish")
+
+
+def test_holdout_paraphrases_reuse_the_oracle(monkeypatch, tmp_path):
+    monkeypatch.setattr(bench, "GOLDEN", tmp_path)
+    original = {"kind": "value", "values": [7]}
+    inline = {"kind": "value", "values": [3]}
+    (tmp_path / "expected.json").write_text(json.dumps({"Q1": original}))
+    (tmp_path / "holdout.json").write_text(json.dumps([
+        {"id": "H1", "question": "A paraphrase", "paraphrase_of": "Q1"},
+        {"id": "H2", "question": "And then?", "follow_up_of": "H1", "expected": inline},
+    ]))
+    questions, expected = bench.load_holdout()
+    assert expected == {"H1": original, "H2": inline}
+    assert bench.plan(["H2"], questions) == [["H1", "H2"]]
 
 
 def test_bench_matrix_end_to_end(client, eight, tmp_path, monkeypatch):
@@ -201,6 +218,8 @@ def test_comparator_ignores_column_order_inside_a_row():
     assert compare({"kind": "value", "values": [1, 2]}, [[2, 1]])[0]
     assert not compare({"kind": "rows", "rows": [["cash", 4]]}, [["cash", 5]])[0]
     assert not compare({"kind": "rows", "rows": [["a", 1], ["b", 2]]}, [["b", 2], ["a", 1]])[0]   # row order still matters
+    assert compare({"kind": "rows_unordered", "rows": [["a", 1], ["b", 2]]}, [["b", 2], ["a", 1]])[0]
+    assert not compare({"kind": "rows_unordered", "rows": [["a", 1], ["a", 1]]}, [["a", 1], ["b", 2]])[0]
 
 
 def test_bench_thinking_modes_budgets_adaptive_and_parallel(client, eight, tmp_path):

@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -86,10 +87,75 @@ def test_not_found():
 
 def test_zero_and_null_values_render():
     f = canned(J(person={"reference": "P004"}, metrics=["paid_count"]))
-    assert "= 0" in agent.ask("s", "q", False, "fake-model", complete=f).answer
+    assert "0 paid grants" in agent.ask("s", "q", False, "fake-model", complete=f).answer
     f = canned(J(person={"reference": "P002"}, metrics=["avg_gap_days"], period=THIS_YEAR))
     r = agent.ask("s", "q", False, "fake-model", complete=f)
     assert r.steps["rows"] == [[None]] and "n/a" in r.answer
+
+
+def test_render_answer_omits_everyone_and_all_time_and_shows_filters():
+    f = canned(J(metrics=["distinct_people"], filters={"gender": "female", "tags": ["divorced"]}))
+    r = agent.ask("s", "how many divorced women", False, "fake-model", complete=f)
+    assert r.status == "answer"
+    assert "Everyone:" not in r.answer and "for all time" not in r.answer
+    assert "people" in r.answer and "female" in r.answer and "divorced" in r.answer
+    n = r.steps["rows"][0][0]
+    assert r.spoken_summary == f"There are {n} divorced women in the records."
+
+
+@pytest.mark.parametrize(("query", "spec", "expect"), [
+    ("How many grants did Ahmed get this year?",
+     {"person": {"reference": "P001"}, "metrics": ["paid_count"], "period": THIS_YEAR},
+     "Here is the summary for Ahmed Al Mansoori: 6 paid grants this year."),
+    ("Show Ahmed's latest requests",
+     {"person": {"reference": "P001"}, "mode": "list", "limit": 5},
+     "Here are the 5 latest requests for Ahmed Al Mansoori."),
+    ("Show how much we paid by category",
+     {"metrics": ["paid_aed"], "group_by": "category"},
+     "Here is the breakdown across 3 categories, with "),
+    ("How often have we paid Ahmed?",
+     {"person": {"reference": "P001"}, "mode": "gaps"},
+     "Here are the intervals between 9 paid grants for Ahmed Al Mansoori."),
+    ("Show Ahmed's requests from 2021",
+     {"person": {"reference": "P001"}, "mode": "list", "period": {"mode": "calendar_year", "year": 2021}},
+     "There are no matching records for that request."),
+    ("كم منحة استلم أحمد المنصوري هذا العام؟",
+     {"person": {"reference": "P001"}, "metrics": ["paid_count"], "period": THIS_YEAR},
+     "بلغ عدد المنح المدفوعة لأحمد المنصوري هذا العام 6."),
+    ("كم عدد النساء المطلقات في السجلات؟",
+     {"metrics": ["distinct_people"], "filters": {"gender": "female", "tags": ["divorced"]}},
+     "بلغ عدد النساء المطلقات في السجلات "),
+])
+def test_spoken_summary_from_rows(query, spec, expect):
+    f = canned(J(**spec))
+    r = agent.ask("s", query, "instant", "fake-model", complete=f)
+    assert r.status == "answer"
+    assert r.spoken_summary.startswith(expect)
+    assert r.spoken_summary.endswith(".") and r.spoken_summary.count(".") == 1
+    assert len(r.spoken_summary.split()) <= 20
+    assert not re.search(r"AssistanceReq|\bP\d+\b|\b\d{4}-\d{2}-\d{2}\b", r.spoken_summary)
+    assert len(f.calls) == 1
+
+
+def test_spoken_summary_after_arabic_clarification():
+    f = canned(J(person={"name": "سعيد"}, metrics=["paid_count"]))
+    r = agent.ask("s", "كم منحة تلقى سعيد؟", "instant", "fake-model", complete=f)
+    assert r.status == "clarify"
+    answer = agent.choose("s", "P039")
+    assert answer.spoken_summary.startswith("بلغ عدد المنح المدفوعة لسعيد")
+    assert len(f.calls) == 1
+
+
+def test_spoken_summary_localizes_dates_and_keeps_burn_counts_grounded():
+    f = canned(J(person={"reference": "P001"}, metrics=["first_paid_date"]),
+               J(metrics=["distinct_people"], filters={"tags": ["burn"]}))
+    first = agent.ask("s", "When did Ahmed receive his first grant?", "instant", "fake-model", complete=f)
+    assert first.spoken_summary.startswith("The first grant date for Ahmed Al Mansoori was on ")
+    assert not re.search(r"\d{4}-\d{2}-\d{2}", first.spoken_summary)
+    burns = agent.ask("s", "How many beneficiaries had burn cases?", "instant", "fake-model", complete=f)
+    count = burns.steps["rows"][0][0]
+    assert burns.spoken_summary == f"{count} beneficiaries had burn cases."
+
 
 
 def test_repair_succeeds_once():

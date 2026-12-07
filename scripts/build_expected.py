@@ -5,6 +5,7 @@ Usage: build_expected.py [db_path] [oracle_sql] [out_json]
 Expected format per question:
   {"kind": "value",   "values": [...]}
   {"kind": "rows",    "rows": [[...], ...]}
+  {"kind": "rows_unordered", "rows": [[...], ...]}
   {"kind": "contains_row", "rows": [[...], ...]}   (each row must appear among the actual rows)
   {"kind": "clarify", "candidates": ["P005", "P006"]}
 """
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def parse(sql_text):
     """Split the oracle file on '-- Qnnn kind' header lines -> [(qid, kind, sql)]."""
-    parts = re.split(r"^-- (Q\d{3}) (value|rows|contains_row|clarify)\s*$", sql_text, flags=re.M)
+    parts = re.split(r"^-- (Q\d{3}) (value|rows|rows_unordered|contains_row|clarify)\s*$", sql_text, flags=re.M)
     return [(parts[i], parts[i + 1], parts[i + 2].strip()) for i in range(1, len(parts), 3)]
 
 
@@ -28,7 +29,7 @@ def build(db_path=ROOT / "data" / "assistance.db", oracle=ROOT / "golden" / "ora
         if kind == "value":
             assert len(rows) == 1, f"{qid}: expected one row"
             expected[qid] = {"kind": "value", "values": rows[0]}
-        elif kind in ("rows", "contains_row"):
+        elif kind in ("rows", "rows_unordered", "contains_row"):
             expected[qid] = {"kind": kind, "rows": rows}
         else:
             expected[qid] = {"kind": "clarify", "candidates": [r[0] for r in rows]}

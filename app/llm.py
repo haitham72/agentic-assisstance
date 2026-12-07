@@ -126,7 +126,16 @@ def _stream_reasoning(body, budget, deadline):
     return "".join(reasoning), "".join(content) or None, n
 
 
-def complete_json(messages, json_schema, thinking, model, timeout=120):
+LLM_BASE_LIMIT_S = 8.0          # Instant
+LLM_LIMIT_PER_TOKEN_S = 0.06    # extra time per reasoning token (the 9B streams ~21 tokens/s)
+
+
+def time_limit(budget):
+    """Hard limit for one LLM stage: 8 s on Instant, plus 60 ms per reasoning token (medium 20 s, high 38 s)."""
+    return LLM_BASE_LIMIT_S + LLM_LIMIT_PER_TOKEN_S * (budget if isinstance(budget, int) else 0)
+
+
+def complete_json(messages, json_schema, thinking, model, timeout=None):
     """One structured completion. `thinking` is a reasoning-token budget (int), a mode name or a bool.
     Budget 0: one call with thinking off. Budget N: stream the reasoning, stop at N tokens, then one
     no-thinking call that includes the notes (unless the model already finished with content).
@@ -134,6 +143,7 @@ def complete_json(messages, json_schema, thinking, model, timeout=120):
     budget = resolve_thinking(thinking)
     if budget == "adaptive":
         budget = 0                                    # adaptive escalation lives in the agent
+    timeout = timeout or time_limit(budget)
     t = time.perf_counter()
     if budget == 0:
         j = _post(_body(messages, json_schema, 1024, model, False), timeout)
@@ -153,19 +163,29 @@ def complete_json(messages, json_schema, thinking, model, timeout=120):
             "thinking_effective": n > 0, "reasoning_tokens": n, "usage": usage}
 
 
-# ---------- cloud provider: the Codex CLI on this machine, structured output ----------
-import json as _json
-import os as _os
-import subprocess as _subprocess
-import tempfile as _tempfile
+# ---------- cloud LLM: the Codex CLI on this machine (`codex exec`, ChatGPT login), structured output ----------
+import json as _json  # noqa: E402
+import os as _os  # noqa: E402
+import subprocess as _subprocess  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
 
 CLOUD_MODEL_NAME = "codex-cli"
-CLOUD_TIMEOUT = 120
+CLOUD_TIMEOUT_S = 12.0          # then the agent falls back ONCE to the local model
+
+
+def cloud_model():
+    return CLOUD_MODEL_NAME
+
+
+def cloud_available():
+    import shutil
+    return shutil.which("codex") is not None
 
 
 def strict_schema(schema):
-    """OpenAI strict structured output wants every property in `required` (optional = nullable),
-    additionalProperties false, enum instead of const, and no default/format/title."""
+    """Strict structured output (what `codex exec --output-schema` accepts) wants every property in `required`
+    (optional = nullable), additionalProperties false, anyOf instead of oneOf, enum instead of const,
+    and no default/format/title."""
     def walk(n):
         if isinstance(n, list):
             return [walk(x) for x in n]
@@ -190,17 +210,18 @@ def strict_schema(schema):
     return walk(_json.loads(_json.dumps(schema)))
 
 
-def _drop_nulls(o):
-    """Undo strict_schema's nullable optionals so Pydantic defaults apply again (person/period stay)."""
+def drop_nulls(o):
+    """Undo strict_schema's nullable optionals so Pydantic defaults apply again (person stays: it is required)."""
     if isinstance(o, dict):
-        return {k: _drop_nulls(v) for k, v in o.items() if v is not None or k == "person"}
+        return {k: drop_nulls(v) for k, v in o.items() if v is not None or k == "person"}
     if isinstance(o, list):
-        return [_drop_nulls(v) for v in o]
+        return [drop_nulls(v) for v in o]
     return o
 
 
-def complete_json_cloud(messages, json_schema, thinking=0, model=None, timeout=CLOUD_TIMEOUT):
-    """Same contract as complete_json, answered by `codex exec` (ChatGPT login of this machine)."""
+def complete_json_cloud(messages, json_schema, thinking=0, model=None, timeout=CLOUD_TIMEOUT_S):
+    """Same contract as complete_json, answered by `codex exec` (no API key: the machine's ChatGPT login).
+    Thinking modes apply to local only; the CLI's default effort is used."""
     prompt = "\n\n".join(f"[{m['role']}]\n{m['content']}" for m in messages)
     prompt += "\n\nReply with the QuerySpec JSON only."
     t = time.perf_counter()
@@ -213,16 +234,15 @@ def complete_json_cloud(messages, json_schema, thinking=0, model=None, timeout=C
         try:
             r = _subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=d)
         except _subprocess.TimeoutExpired:
-            raise LLMError("timeout", f"timeout after {timeout}s")
+            raise LLMError("timeout", f"timeout after {timeout:g}s")
         except FileNotFoundError:
             raise LLMError("llm_error", "codex CLI not found")
         if r.returncode != 0 or not _os.path.exists(op):
-            raise LLMError("llm_error", f"codex exec failed: {(r.stdout + r.stderr)[-300:]}")
+            raise LLMError("llm_error", f"codex exec failed: {(r.stdout + r.stderr)[-200:]}")
         content = open(op, encoding="utf-8").read().strip()
     try:
-        content = _json.dumps(_drop_nulls(_json.loads(content)), ensure_ascii=False)
+        content = _json.dumps(drop_nulls(_json.loads(content)), ensure_ascii=False)
     except ValueError:
         pass
-    return {"content": content, "reasoning": "", "model": CLOUD_MODEL_NAME,
-            "ms": round((time.perf_counter() - t) * 1000), "thinking_effective": None, "reasoning_tokens": 0,
-            "usage": {}}
+    return {"content": content, "reasoning": "", "model": CLOUD_MODEL_NAME, "ms": round((time.perf_counter() - t) * 1000),
+            "thinking_effective": None, "reasoning_tokens": 0, "usage": {}}

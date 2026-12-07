@@ -1,0 +1,9 @@
+# Local English TTS (Kokoro, OpenAI-compatible /v1/audio/speech). Start: docker compose -f infra/kokoro.yml up -d
+# Own container and port; does not touch the HAV project (8010, 8021, 8023).
+services:
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
+    container_name: pa-kokoro-tts
+    ports:
+      - "127.0.0.1:8031:8880"
+    restart: unless-stopped
