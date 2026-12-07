@@ -1,24 +1,50 @@
 # People Assistance
 
-Ask questions in plain English or Arabic about charity assistance (cash, medical and office), and get answers taken straight from the database:
+A voice-first, bilingual (**English / Arabic**) financial assistance assistant and case-management app over synthetic charity records (`Cash`, `Office`, `Medical`).
 
-- "How many grants did Ahmed Al Mansoori get this year?"
-- "Who received the most assistance last month?"
-- "How many grants did Saeed get?" (there are 3 people called Saeed, so it asks "which one?")
+Ask natural questions by voice or text — *"How many grants did Ahmed Al Mansoori get this year?"*, *"Who received the most assistance last month?"*, *"how many divorced women"*, *"كم مبلغ المساعدات الطبية في أبريل ٢٠٢٥؟"* — and receive an exact SQL-grounded answer, a concise spoken summary, an interactive chart, and the underlying request records with attached document photos.
 
-A **local** LLM in LM Studio fills in a small, typed query form. Python finds the person, works out the dates and builds read-only SQL over SQLite. The model never writes SQL. All data is synthetic.
+## How It Works
+Instead of letting an LLM write SQL, the model fills a strict Pydantic `QuerySpec` (enforced via JSON schema). Deterministic Python resolves names (clarifying ambiguous matches like *"Saeed"*), resolves relative/calendar dates against `as_of`, compiles read-only SQLAlchemy Core queries over SQLite views, and builds charts, evidence cards, follow-up chips, and short spoken summaries.
 
-**Phase 0:** prove the engine is right before any app UI. Use the tester page to ask questions and run golden-question benchmarks across local models.
+- **Local or Cloud Model:** Qwen 3.5 (`4B` / `9B` in LM Studio) with `Instant | Medium | High` thinking modes, or **Codex CLI** (`codex-cli`) in Cloud mode.
+- **Local or Cloud Audio:** `mlx-whisper` + Kokoro EN / macOS `say` AR locally, or Google Cloud Speech-to-Text + Text-to-Speech in Cloud mode.
+- **Verified Accuracy (`qwen/qwen3.5-9b`, Instant):** **51/51** on the golden set (~2.1 s avg, 0 wrong numbers across consecutive sequential runs) and **20/20** on the held-out G3 paraphrase set (~1.8 s avg).
 
-| Path | What it holds |
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design, [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md) for the HTTP API, and [CLAUDE.md](CLAUDE.md) for development rules.
+
+## Quick Start
+
+```bash
+# 1. Install dependencies & start local English TTS
+uv sync
+docker compose -f infra/kokoro.yml up -d
+
+# 2. Generate synthetic dataset (80 people, 1,210 requests, 300 stories, 45 attachments)
+uv run python scripts/generate_data.py
+uv run python scripts/load_data.py
+
+# 3. Run backend tests
+uv run pytest -q
+
+# 4. Start backend API (:8765) and React app (:5190)
+uv run uvicorn app.server:app --port 8765
+cd app-web && npm install && npm run dev -- --port 5190
+```
+
+Open `http://127.0.0.1:5190` in Chrome (desktop or iPhone device mode).
+
+## Repository Layout
+
+| Path | Contents |
 |---|---|
-| `Plan/` | `START_HERE.md` (the plan), `API_CONTRACT.md`, `DESIGN.md`, and the reference guide |
-| `app/` | The engine: metrics, dates, compiler, people lookup, LLM client, agent, bench, server |
-| `scripts/` | Generate the synthetic data and load it into SQLite |
-| `golden/` | Golden questions, oracle SQL, expected answers |
-| `tests/` | pytest |
-| `web/index.html` | The tester page |
-| `data/`, `reports/` | Generated data and benchmark reports (git-ignored) |
-| `design/` | App screen mockups (for a later phase) |
-
-See `CLAUDE.md` for the commands.
+| `ARCHITECTURE.md` | System architecture, switches, data model, security & verification |
+| `CLAUDE.md` | Engineering rules and development commands |
+| `Plan/` | Live specs: `API_CONTRACT.md` and `INTAKE_EXTRACTION.md` |
+| `app/` | FastAPI server, QuerySpec engine, SQL compiler, voice/TTS, case truth, bench |
+| `app-web/` | Mobile-first React + TypeScript + Vite UI |
+| `scripts/` | Data generator, DB loader, story merger, oracle builder, benchmark & demo checks |
+| `golden/` | 101 questions, hand-written `oracle.sql`, `expected.json`, held-out `holdout.json` |
+| `seed/` | 300 authored stories (`long_stories.jsonl`), templates, briefs, document tiles |
+| `tests/` | `pytest` suite (`234` tests) |
+| `infra/` | Kokoro TTS Docker Compose definition |

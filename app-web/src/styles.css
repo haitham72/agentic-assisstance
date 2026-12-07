@@ -161,9 +161,7 @@ img { display: block; max-width: 100%; }
   background: #3974d5;
   color: white;
   box-shadow: 0 6px 18px #2255aa40;
-  touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
 .floating-mic:disabled { opacity: .57; }
 .floating-mic.recording { background: #c63842; animation: pulse 1.2s ease-in-out infinite; }
@@ -617,7 +615,17 @@ img { display: block; max-width: 100%; }
   color: white;
 }
 .send-btn:disabled { background: #e6eaf1; color: #758295; }
-.mic-instruction { display: flex; align-items: center; justify-content: end; gap: 4px; padding-inline-end: 1px; font-size: 12px; color: var(--muted); }
+.mic-controls { display: flex; align-items: center; gap: 8px; }
+.cancel-recording {
+  min-height: 44px;
+  padding-inline: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 650;
+}
+.mic-instruction { margin-inline-start: auto; display: flex; align-items: center; justify-content: end; gap: 4px; padding-inline-end: 1px; font-size: 12px; color: var(--muted); }
 .answer-turn, .working-turn { margin-bottom: 20px; }
 .answer-turn + .answer-turn { padding-block-start: 4px; }
 .question-group { display: grid; justify-items: end; gap: 4px; margin-bottom: 10px; }

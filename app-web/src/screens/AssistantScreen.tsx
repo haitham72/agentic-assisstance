@@ -23,6 +23,7 @@ export function AssistantScreen({ lang, role, assistant, back, open, status }: {
   const latest = useRef<HTMLElement>(null);
   const t = translator(lang);
   const { turns, phase, busy, pendingQuestion, failure, transcript, isSpeaking, audioTurn, stopSpeech } = assistant;
+  const listening = phase === 'Listening';
   const showToolbar = assistant.llm === 'local' || isSpeaking;
 
   useEffect(() => {
@@ -87,7 +88,12 @@ export function AssistantScreen({ lang, role, assistant, back, open, status }: {
             aria-label={t('Type a question')} placeholder={t('Type a question')} dir="auto" />
           <button className="send-btn" aria-label={t('Send question')} disabled={busy || !draft.trim()}><ArrowUp size={20} /></button>
         </form>
-        <span className="mic-instruction"><Mic size={13} /> {t('Hold to talk')}</span>
+        {(!busy || listening) && <div className="mic-controls">
+          {listening && <button type="button" className="cancel-recording" onClick={assistant.cancel}>
+            {t('Cancel recording')}
+          </button>}
+          <span className="mic-instruction"><Mic size={13} /> {t(listening ? 'Tap to stop' : 'Tap to talk')}</span>
+        </div>}
       </div>
     </div>
   );

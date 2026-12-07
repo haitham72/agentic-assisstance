@@ -101,7 +101,7 @@ export function App() {
       </div>)}
       <Nav selected={active} select={select} lang={lang} />
       <FloatingMic lang={lang} active={assistantOpen} listening={assistant.phase === 'Listening'} busy={assistant.busy}
-        open={showAssistant} listen={assistant.listen} stop={assistant.stop} cancel={assistant.cancel} />
+        open={showAssistant} listen={assistant.listen} stop={assistant.stop} />
     </main>
   );
 }

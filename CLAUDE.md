@@ -1,41 +1,48 @@
-# People Assistance — agent instructions
+# People Assistance — Agent Instructions
 
-A local question-answering assistant over fictional records of financial assistance. People request money (cash, medical or work). Each request is approved or rejected, then paid, and part of it is sometimes refunded later. Users ask in English or Arabic, for example "how much did P001 get this year?". If a name matches several people, the app asks "which one?".
+A bilingual (English / Arabic) voice-first assistant and case-management app over synthetic charity financial assistance records (`cash`, `office`, `medical`).
 
-**Source of truth:** [Plan/START_HERE.md](Plan/START_HERE.md). Read it before you change anything. The API between the backend and the page is [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md). Schema and definitions live in `scripts/load_data.py`, `app/metrics.py` and `app/dates.py`; the golden questions (with intents) are in `golden/questions.json`. Fixture facts (P001–P006) live in `scripts/generate_data.py` and `tests/`.
+**Sources of truth:**
+- System architecture & invariants: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Backend ⇄ Frontend API contract: [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md)
+- Phase 2b intake extraction & case truth spec: [Plan/INTAKE_EXTRACTION.md](Plan/INTAKE_EXTRACTION.md)
+- Metric & date definitions: `app/metrics.py`, `app/dates.py`, `scripts/load_data.py`
 
-## Architecture
-question → local LLM produces a `QuerySpec` (Pydantic JSON, schema-enforced) → validator → find the person in Python (clarify if ambiguous) → resolve dates in Python → SQLAlchemy Core builds the SQL → SQLite views (read-only) → rows → short grounded answer.
+## Hard Rules
+- **Never write SQL, dates, IDs, or math in the LLM.** Every SQL query comes from `app/compiler.py` via SQLAlchemy Core with allowlisted columns and bound parameters.
+- **Single definitions:** Metrics live only in `app/metrics.py`; periods live only in `app/dates.py`.
+- **SQL cap:** At most 2 data SQL calls per question (person lookup + query, or 1 repair), enforced in `app/agent.py`.
+- **Time & money:** Time uses configured `as_of` (`2026-12-07 23:59:59` Dubai for tests), stored as local `YYYY-MM-DD HH:MM:SS` with half-open `[start, end)` ranges. Never use SQLite `'now'`. Store money as whole AED `INTEGER`s.
+- **Model Cloud = Codex CLI** (`codex exec --output-schema`, `12 s` timeout, 1 fallback to local). **Never use the OpenAI API.**
+- **Audio Cloud = Google Cloud STT v1 & TTS v1.** Never loop live Google API calls in tests (1 EN + 1 AR live check max; use fake transports in pytest).
+- **Audio playback:** **Never use browser `window.speechSynthesis`.** Only auto-speak voice-initiated questions, using `answer.spoken_summary`.
+- **Sequential benchmarks only:** Never run overlapping LM Studio benchmark runs; gate passes require two consecutive identical sequential runs with 0 wrong numbers.
+- **Never read, print, or commit `.env*`.** Never touch HAV containers or ports `8000`, `8001`, `5173`, `5180`, `5433`, `5434`, `8010`, `8021`.
+- **Synthetic data only.** Gender, nationality, religion, and language are never inputs to severity or pre-check scoring.
+- **Failure fix ladder:** First a general prompt rule/example in `app/prompt.py` (`prompt_tokens() <= 3500`), then generalize an existing primitive, then a new primitive. Never write question-specific handlers. Log changes in `reports/LOG.md`.
 
-## Hard rules
-- The LLM never writes SQL and never calculates dates or IDs. Every SQL statement comes from `app/compiler.py`, via SQLAlchemy Core, with allowlisted columns and every value bound as a parameter.
-- Metric definitions live only in `app/metrics.py`. Period definitions live only in `app/dates.py`.
-- At most 2 data queries per question (a person lookup plus the query, or one repair), enforced in code.
-- Time comes from the configured `as_of` (frozen at `2026-12-07 23:59:59` Dubai for tests). Never use SQLite's `'now'`. Store times as Dubai local `YYYY-MM-DD HH:MM:SS` with no offset, and use half-open `[start, end)` ranges.
-- Store money as whole AED in INTEGER columns.
-- Every number in an answer must come from the result rows.
-- Expected test answers come from independent oracle SQL over the base tables. Never take them from the agent's own output.
-- When a question fails: first a prompt example, then make an existing primitive more general, and only then a new primitive. Never write a handler for one specific question. Log each change in `reports/LOG.md`.
-- Synthetic data only. Never judge eligibility, misuse or intent. Never read or print `.env*`.
-
-## Local environment
-- Database: `data/assistance.db` (SQLite, git-ignored, rebuilt by the scripts).
-- Server: `app/server.py` on port **8765**. Don't use ports 8000, 8001, 5173, 5180, 8010 or 8021, and don't touch the HAV project or its Docker containers.
-- LLM: LM Studio at `http://127.0.0.1:1234/v1`, using whichever model is loaded, with `response_format: json_schema`.
-
-## Scope
-One static page (`web/index.html`, vanilla JS, no build) plus the API. No LangGraph, RAG, write tools or multi-agent setups. `design/*.jpg` are domain context only.
+## Layout & Ports
+- `app/` — FastAPI server (`:8765`), `agent.py`, `schema.py`, `compiler.py`, `metrics.py`, `dates.py`, `people.py`, `llm.py`, `prompt.py`, `blocks.py`, `suggestions.py`, `voice.py`, `tts.py`, `screens.py`, `case_truth.py`, `bench.py`, `compare.py`, `settings.py`
+- `app-web/` — React + Vite mobile-first UI (`:5190`)
+- `infra/kokoro.yml` — Local English Kokoro TTS container (`pa-kokoro-tts` on `127.0.0.1:8031`)
+- `scripts/` — `generate_data.py`, `load_data.py`, `build_expected.py`, `enrich_cases.py`, `merge_stories.py`, `run_matrix.py`, `demo_check.py`
+- `golden/` — `questions.json`, `oracle.sql`, `expected.json`, `holdout.json` (never tune against holdout)
+- `seed/` — `stories.jsonl`, `story_briefs.jsonl`, `long_stories.jsonl`, `attachments/`
 
 ## Commands
+```bash
+uv sync                                                      # install Python deps
+docker compose -f infra/kokoro.yml up -d                     # start local English Kokoro TTS (:8031)
+uv run python scripts/merge_stories.py                       # merge DeepSeek story batches -> seed/long_stories.jsonl
+uv run python scripts/generate_data.py                       # write data/*.csv (seed 42)
+uv run python scripts/load_data.py                           # rebuild data/assistance.db
+uv run python scripts/build_expected.py                      # oracle.sql -> golden/expected.json
+uv run pytest -q                                             # full backend test suite
+uv run uvicorn app.server:app --port 8765                    # backend API (:8765)
+cd app-web && npm install && npm run dev -- --port 5190      # React UI (:5190)
+cd app-web && npm run build                                  # frontend production build check
+uv run python -m app.agent "question" --model qwen/qwen3.5-9b [--thinking instant|medium|high]
+uv run python scripts/run_matrix.py all 42 0                 # sequential Instant matrix
+uv run python scripts/run_matrix.py --holdout all 42 0       # G3 holdout evaluation
+uv run python scripts/demo_check.py --model qwen/qwen3.5-9b  # live server health + 6 demo scenarios
 ```
-uv sync                                    # install deps
-uv run python scripts/generate_data.py     # write data/*.csv (deterministic, seed 42)
-uv run python scripts/load_data.py         # rebuild data/assistance.db from the CSVs
-uv run python scripts/build_expected.py    # run golden/oracle.sql over the base tables -> golden/expected.json
-uv run pytest -q                           # tests build their own data in a temp dir
-uv run uvicorn app.server:app --port 8765  # API + web/index.html on http://127.0.0.1:8765
-uv run python -m app.agent "question" --model qwen3.5-4b [--think]   # ask one question from the CLI
-```
-uv run python scripts/demo_check.py --model qwen3.5-4b   # pre-demo check against a running server: health + 6 scenarios
-uv run python scripts/run_matrix.py all 42 0,200,500,adaptive   # bench matrix (sequential; never run two at once)
-Both scripts take optional paths: `generate_data.py [out_dir]`, `load_data.py [data_dir] [db_path]`.
