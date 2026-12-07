@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project
+data/
+reports/*.md
+!reports/LOG.md
+
+# document grids (65MB, regenerable); tiles + manifest are tracked
+seed/attachments/grids/

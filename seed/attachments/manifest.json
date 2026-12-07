@@ -1,0 +1,518 @@
+[
+ {
+  "tile": "tiles/g01_r1c1.jpg",
+  "grid": "g01",
+  "row": 1,
+  "col": 1,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "a white sedan with heavy front-end crash damage parked on a road shoulder"
+ },
+ {
+  "tile": "tiles/g01_r1c2.jpg",
+  "grid": "g01",
+  "row": 1,
+  "col": 2,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "close-up of the same white sedan's crushed driver door and shattered window"
+ },
+ {
+  "tile": "tiles/g01_r1c3.jpg",
+  "grid": "g01",
+  "row": 1,
+  "col": 3,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "a printed 'Traffic Accident Report / تقرير حادث مروري' form with a diagram box and an official stamp"
+ },
+ {
+  "tile": "tiles/g01_r2c1.jpg",
+  "grid": "g01",
+  "row": 2,
+  "col": 1,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "an emergency department medical report from 'Northgate Medical Centre' stating 'fracture of the right forearm'"
+ },
+ {
+  "tile": "tiles/g01_r2c2.jpg",
+  "grid": "g01",
+  "row": 2,
+  "col": 2,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "an X-ray film of a fractured forearm held against a window"
+ },
+ {
+  "tile": "tiles/g01_r2c3.jpg",
+  "grid": "g01",
+  "row": 2,
+  "col": 3,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "a forearm in a white plaster cast resting on a hospital blanket"
+ },
+ {
+  "tile": "tiles/g01_r3c1.jpg",
+  "grid": "g01",
+  "row": 3,
+  "col": 1,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "a sick leave certificate reading 'Unfit for work - 8 weeks'"
+ },
+ {
+  "tile": "tiles/g01_r3c2.jpg",
+  "grid": "g01",
+  "row": 3,
+  "col": 2,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "an employer letter on 'Falconer Logistics LLC' letterhead titled 'Notice of Inability to Continue Employment'"
+ },
+ {
+  "tile": "tiles/g01_r3c3.jpg",
+  "grid": "g01",
+  "row": 3,
+  "col": 3,
+  "case_id": "g01_accident_full",
+  "subcategories": [
+   "vehicle_repair",
+   "treatment",
+   "job_loss"
+  ],
+  "caption": "an insurance letter from 'Harborline Insurance' titled 'Claim Decision - Partial Coverage' with an AED amounts table"
+ },
+ {
+  "tile": "tiles/g02_r1c1.jpg",
+  "grid": "g02",
+  "row": 1,
+  "col": 1,
+  "case_id": "g02_r1_surgery",
+  "subcategories": [
+   "surgery"
+  ],
+  "caption": "a surgery cost quotation from 'Northgate Medical Centre' with an AED cost table"
+ },
+ {
+  "tile": "tiles/g02_r1c2.jpg",
+  "grid": "g02",
+  "row": 1,
+  "col": 2,
+  "case_id": "g02_r1_surgery",
+  "subcategories": [
+   "surgery"
+  ],
+  "caption": "a consultant's medical report recommending knee surgery"
+ },
+ {
+  "tile": "tiles/g02_r1c3.jpg",
+  "grid": "g02",
+  "row": 1,
+  "col": 3,
+  "case_id": "g02_r1_surgery",
+  "subcategories": [
+   "surgery"
+  ],
+  "caption": "a pre-operation appointment letter with a date and a stamp"
+ },
+ {
+  "tile": "tiles/g02_r2c1.jpg",
+  "grid": "g02",
+  "row": 2,
+  "col": 1,
+  "case_id": "g02_r2_medication",
+  "subcategories": [
+   "medication"
+  ],
+  "caption": "a prescription on a doctor's prescription pad"
+ },
+ {
+  "tile": "tiles/g02_r2c2.jpg",
+  "grid": "g02",
+  "row": 2,
+  "col": 2,
+  "case_id": "g02_r2_medication",
+  "subcategories": [
+   "medication"
+  ],
+  "caption": "a pharmacy invoice from 'Greenleaf Pharmacy' with an AED total"
+ },
+ {
+  "tile": "tiles/g02_r2c3.jpg",
+  "grid": "g02",
+  "row": 2,
+  "col": 3,
+  "case_id": "g02_r2_medication",
+  "subcategories": [
+   "medication"
+  ],
+  "caption": "several plain unbranded medicine boxes and blister packs on a kitchen table"
+ },
+ {
+  "tile": "tiles/g02_r3c1.jpg",
+  "grid": "g02",
+  "row": 3,
+  "col": 1,
+  "case_id": "g02_r3_rehabilitation",
+  "subcategories": [
+   "rehabilitation"
+  ],
+  "caption": "a physiotherapy treatment plan with a session schedule"
+ },
+ {
+  "tile": "tiles/g02_r3c2.jpg",
+  "grid": "g02",
+  "row": 3,
+  "col": 2,
+  "case_id": "g02_r3_rehabilitation",
+  "subcategories": [
+   "rehabilitation"
+  ],
+  "caption": "a physiotherapy invoice listing 12 sessions in AED"
+ },
+ {
+  "tile": "tiles/g02_r3c3.jpg",
+  "grid": "g02",
+  "row": 3,
+  "col": 3,
+  "case_id": "g02_r3_rehabilitation",
+  "subcategories": [
+   "rehabilitation"
+  ],
+  "caption": "a folded wheelchair next to an apartment front door"
+ },
+ {
+  "tile": "tiles/g03_r1c1.jpg",
+  "grid": "g03",
+  "row": 1,
+  "col": 1,
+  "case_id": "g03_r1_school_fees",
+  "subcategories": [
+   "school_fees"
+  ],
+  "caption": "a school fee invoice from 'Silverdune Private School' showing term fees in AED"
+ },
+ {
+  "tile": "tiles/g03_r1c2.jpg",
+  "grid": "g03",
+  "row": 1,
+  "col": 2,
+  "case_id": "g03_r1_school_fees",
+  "subcategories": [
+   "school_fees"
+  ],
+  "caption": "an overdue school fee reminder letter with a red header"
+ },
+ {
+  "tile": "tiles/g03_r1c3.jpg",
+  "grid": "g03",
+  "row": 1,
+  "col": 3,
+  "case_id": "g03_r1_school_fees",
+  "subcategories": [
+   "school_fees"
+  ],
+  "caption": "a student enrollment certificate for a grade 5 pupil with the name blacked out"
+ },
+ {
+  "tile": "tiles/g03_r2c1.jpg",
+  "grid": "g03",
+  "row": 2,
+  "col": 1,
+  "case_id": "g03_r2_rent",
+  "subcategories": [
+   "rent"
+  ],
+  "caption": "the first page of a residential tenancy contract"
+ },
+ {
+  "tile": "tiles/g03_r2c2.jpg",
+  "grid": "g03",
+  "row": 2,
+  "col": 2,
+  "case_id": "g03_r2_rent",
+  "subcategories": [
+   "rent"
+  ],
+  "caption": "a landlord's 'Rent Arrears Notice - 3 months'"
+ },
+ {
+  "tile": "tiles/g03_r2c3.jpg",
+  "grid": "g03",
+  "row": 2,
+  "col": 3,
+  "case_id": "g03_r2_rent",
+  "subcategories": [
+   "rent"
+  ],
+  "caption": "a final warning letter about eviction with a stamp"
+ },
+ {
+  "tile": "tiles/g03_r3c1.jpg",
+  "grid": "g03",
+  "row": 3,
+  "col": 1,
+  "case_id": "g03_r3_family_support",
+  "subcategories": [
+   "family_support"
+  ],
+  "caption": "an overdue electricity and water bill with a 'Disconnection Notice' banner"
+ },
+ {
+  "tile": "tiles/g03_r3c2.jpg",
+  "grid": "g03",
+  "row": 3,
+  "col": 2,
+  "case_id": "g03_r3_family_support",
+  "subcategories": [
+   "family_support"
+  ],
+  "caption": "a salary certificate showing a low monthly salary in AED"
+ },
+ {
+  "tile": "tiles/g03_r3c3.jpg",
+  "grid": "g03",
+  "row": 3,
+  "col": 3,
+  "case_id": "g03_r3_family_support",
+  "subcategories": [
+   "family_support"
+  ],
+  "caption": "a supermarket receipt for basic groceries next to a few staple food items"
+ },
+ {
+  "tile": "tiles/g04_r1c1.jpg",
+  "grid": "g04",
+  "row": 1,
+  "col": 1,
+  "case_id": "g04_r1_debt",
+  "subcategories": [
+   "debt"
+  ],
+  "caption": "a personal loan statement from 'Harborline Finance' showing an outstanding balance in AED"
+ },
+ {
+  "tile": "tiles/g04_r1c2.jpg",
+  "grid": "g04",
+  "row": 1,
+  "col": 2,
+  "case_id": "g04_r1_debt",
+  "subcategories": [
+   "debt"
+  ],
+  "caption": "an overdue payment notice stamped 'Final Reminder'"
+ },
+ {
+  "tile": "tiles/g04_r1c3.jpg",
+  "grid": "g04",
+  "row": 1,
+  "col": 3,
+  "case_id": "g04_r1_debt",
+  "subcategories": [
+   "debt"
+  ],
+  "caption": "a debt settlement offer letter"
+ },
+ {
+  "tile": "tiles/g04_r2c1.jpg",
+  "grid": "g04",
+  "row": 2,
+  "col": 1,
+  "case_id": "g04_r2_job_loss",
+  "subcategories": [
+   "job_loss"
+  ],
+  "caption": "an employment termination letter stating 'position made redundant'"
+ },
+ {
+  "tile": "tiles/g04_r2c2.jpg",
+  "grid": "g04",
+  "row": 2,
+  "col": 2,
+  "case_id": "g04_r2_job_loss",
+  "subcategories": [
+   "job_loss"
+  ],
+  "caption": "a final pay slip"
+ },
+ {
+  "tile": "tiles/g04_r2c3.jpg",
+  "grid": "g04",
+  "row": 2,
+  "col": 3,
+  "case_id": "g04_r2_job_loss",
+  "subcategories": [
+   "job_loss"
+  ],
+  "caption": "an end-of-service benefits calculation sheet"
+ },
+ {
+  "tile": "tiles/g04_r3c1.jpg",
+  "grid": "g04",
+  "row": 3,
+  "col": 1,
+  "case_id": "g04_r3_emergency_fire",
+  "subcategories": [
+   "emergency"
+  ],
+  "caption": "a small apartment kitchen with fire and smoke damage on the walls and cabinets"
+ },
+ {
+  "tile": "tiles/g04_r3c2.jpg",
+  "grid": "g04",
+  "row": 3,
+  "col": 2,
+  "case_id": "g04_r3_emergency_fire",
+  "subcategories": [
+   "emergency"
+  ],
+  "caption": "a contractor's repair quotation for fire damage in AED"
+ },
+ {
+  "tile": "tiles/g04_r3c3.jpg",
+  "grid": "g04",
+  "row": 3,
+  "col": 3,
+  "case_id": "g04_r3_emergency_fire",
+  "subcategories": [
+   "emergency"
+  ],
+  "caption": "a civil defence incident report form"
+ },
+ {
+  "tile": "tiles/g05_r1c1.jpg",
+  "grid": "g05",
+  "row": 1,
+  "col": 1,
+  "case_id": "g05_r1_equipment",
+  "subcategories": [
+   "equipment"
+  ],
+  "caption": "a broken industrial sewing machine on a tailor's worktable"
+ },
+ {
+  "tile": "tiles/g05_r1c2.jpg",
+  "grid": "g05",
+  "row": 1,
+  "col": 2,
+  "case_id": "g05_r1_equipment",
+  "subcategories": [
+   "equipment"
+  ],
+  "caption": "a supplier quotation for a new sewing machine in AED"
+ },
+ {
+  "tile": "tiles/g05_r1c3.jpg",
+  "grid": "g05",
+  "row": 1,
+  "col": 3,
+  "case_id": "g05_r1_equipment",
+  "subcategories": [
+   "equipment"
+  ],
+  "caption": "an unbranded sewing machine specification sheet"
+ },
+ {
+  "tile": "tiles/g05_r2c1.jpg",
+  "grid": "g05",
+  "row": 2,
+  "col": 1,
+  "case_id": "g05_r2_small_business_supplies",
+  "subcategories": [
+   "small_business_supplies"
+  ],
+  "caption": "a small neighbourhood grocery shop with half-empty shelves"
+ },
+ {
+  "tile": "tiles/g05_r2c2.jpg",
+  "grid": "g05",
+  "row": 2,
+  "col": 2,
+  "case_id": "g05_r2_small_business_supplies",
+  "subcategories": [
+   "small_business_supplies"
+  ],
+  "caption": "a wholesale supplier invoice for shop stock in AED"
+ },
+ {
+  "tile": "tiles/g05_r2c3.jpg",
+  "grid": "g05",
+  "row": 2,
+  "col": 3,
+  "case_id": "g05_r2_small_business_supplies",
+  "subcategories": [
+   "small_business_supplies"
+  ],
+  "caption": "a generic trade licence certificate"
+ },
+ {
+  "tile": "tiles/g05_r3c1.jpg",
+  "grid": "g05",
+  "row": 3,
+  "col": 1,
+  "case_id": "g05_r3_training_workspace",
+  "subcategories": [
+   "training",
+   "workspace"
+  ],
+  "caption": "a vocational course fee invoice from 'Bright Path Training Institute'"
+ },
+ {
+  "tile": "tiles/g05_r3c2.jpg",
+  "grid": "g05",
+  "row": 3,
+  "col": 2,
+  "case_id": "g05_r3_training_workspace",
+  "subcategories": [
+   "training",
+   "workspace"
+  ],
+  "caption": "a course acceptance letter"
+ },
+ {
+  "tile": "tiles/g05_r3c3.jpg",
+  "grid": "g05",
+  "row": 3,
+  "col": 3,
+  "case_id": "g05_r3_training_workspace",
+  "subcategories": [
+   "training",
+   "workspace"
+  ],
+  "caption": "a rental quotation for a small shared office workspace"
+ }
+]

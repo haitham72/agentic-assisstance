@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>People Assistance — Tester</title>
+<style>
+:root{color-scheme:dark;--bg:#111719;--panel:#1b2424;--panel2:#202c2a;--line:#35423e;--text:#edf2eb;--muted:#aab8ad;--green:#8bc79b;--green2:#244b38;--amber:#e6be73;--red:#e58c83;--blue:#95baca;--shadow:0 12px 36px #0003}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#20352d 0,#111719 36rem);color:var(--text);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:#25312e;border-radius:9px;padding:8px 12px;cursor:pointer;transition:.15s}button:hover:not(:disabled){border-color:#759a80;background:#2d3c36}button:disabled{opacity:.45;cursor:not-allowed}input,select{background:#131b1a;border:1px solid var(--line);border-radius:8px;padding:9px 10px;outline:none}input:focus,select:focus{border-color:var(--green)}.topbar{height:66px;display:flex;align-items:center;gap:18px;padding:0 24px;border-bottom:1px solid #ffffff12;background:#111918d9;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}.brand{font-size:17px;font-weight:720;letter-spacing:-.02em;white-space:nowrap}.brand span{color:var(--green)}.top-controls{margin-left:auto;display:flex;align-items:center;gap:10px}.model-select{min-width:185px}.refresh{padding:7px 10px;font-size:17px;line-height:1}.model-state{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px;white-space:nowrap}.dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px #e58c8322}.dot.ok{background:var(--green);box-shadow:0 0 0 3px #8bc79b20}.mock{font-size:10px;font-weight:800;letter-spacing:.09em;color:#17211b;background:var(--green);padding:3px 7px;border-radius:99px}.think-toggle{display:flex;align-items:center;gap:7px;color:var(--muted);white-space:nowrap}.think-toggle input,.checkline input{accent-color:var(--green);width:15px;height:15px}.new-chat{white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(440px,1.15fr) minmax(430px,.85fr);gap:20px;max-width:1600px;margin:0 auto;padding:20px 22px 40px}.panel{border:1px solid var(--line);border-radius:15px;background:linear-gradient(155deg,#1d2825f5,#18201ff5);box-shadow:var(--shadow);overflow:hidden}.panel-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.panel-head h2{font-size:15px;margin:0;font-weight:680}.hint{font-size:12px;color:var(--muted)}.chat-panel{min-height:calc(100vh - 110px);display:flex;flex-direction:column}.chat-scroll{padding:18px;display:flex;flex-direction:column;gap:15px;flex:1;overflow:auto;max-height:calc(100vh - 230px)}.empty{margin:auto;text-align:center;color:var(--muted);max-width:370px;padding:35px 15px}.empty-icon{font-size:30px;margin-bottom:10px;color:var(--green)}.turn{display:flex;flex-direction:column;gap:9px}.question{align-self:flex-end;max-width:88%;padding:10px 13px;background:#2b4739;border:1px solid #436550;border-radius:13px 13px 3px 13px;white-space:pre-wrap;overflow-wrap:anywhere}.result{border:1px solid var(--line);border-radius:12px;background:#121a19;padding:14px}.result-top{display:flex;align-items:flex-start;gap:10px}.answer{font-size:17px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;flex:1}.status{flex:none;text-transform:uppercase;font-size:10px;font-weight:800;letter-spacing:.08em;border-radius:99px;padding:4px 8px;background:#303b37;color:var(--muted)}.status-answer{color:#b8e3bf;background:#23412e}.status-clarify{color:#f0d08d;background:#493b20}.status-not_found,.status-unsupported{color:#a8cfdd;background:#233843}.status-error{color:#f1aaa3;background:#492b2b}.timing{font-size:11px;color:var(--muted);margin-top:10px;display:flex;gap:13px;flex-wrap:wrap}.sql-count{margin-left:auto}.steps{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.steps summary{color:var(--blue);cursor:pointer;font-size:12px}.step-block{margin-top:10px;position:relative}.step-title{font-size:11px;color:var(--muted);margin-bottom:5px}.copy{float:right;font-size:10px;padding:3px 7px}pre{white-space:pre-wrap;overflow:auto;background:#0b1110;border:1px solid #28312e;border-radius:7px;padding:10px;margin:0;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d8cf;max-height:260px}.data-table{width:100%;border-collapse:collapse;font-size:11px;overflow:hidden}.data-table th,.data-table td{text-align:left;padding:6px 8px;border-bottom:1px solid #303b37;overflow-wrap:anywhere}.data-table th{color:var(--muted);font-weight:600}.truncate-note{font-size:11px;color:var(--amber);margin-top:5px}.candidates{display:grid;gap:8px;margin-top:12px}.candidate{width:100%;text-align:left;background:#1b2822;border-color:#3c5445;padding:10px 12px}.candidate-name{font-weight:650;display:flex;justify-content:space-between;gap:10px}.candidate-meta{color:var(--muted);font-size:11px;margin-top:4px}.chat-form{padding:14px;border-top:1px solid var(--line);display:flex;gap:9px}.chat-form input{flex:1;min-width:0}.ask{background:#376647;border-color:#548861;font-weight:700;padding-inline:19px}.spinner{width:14px;height:14px;border:2px solid #ffffff40;border-top-color:var(--green);border-radius:50%;display:inline-block;animation:spin .75s linear infinite;vertical-align:-2px;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}.right-col{display:flex;flex-direction:column;gap:16px}.bench-controls{padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.field input,.field select{width:100%}.model-checks,.thinking-checks{display:flex;gap:8px 14px;flex-wrap:wrap}.checkline{display:flex;align-items:center;gap:6px;color:#d3dfd5;font-size:12px}.model-choice{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bench-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px 15px}.run-btn{background:#356244;border-color:#4e805c;font-weight:700}.thinking-state{font-size:11px;color:var(--muted)}.question-count{padding:0 16px 14px;color:var(--muted);font-size:12px}.scoreboard-wrap,.results-wrap,.reports-list-wrap{padding:0 14px 14px;overflow:auto}.scoreboard,.results-table,.reports-table{border-collapse:collapse;width:100%;font-size:11px;min-width:620px}.scoreboard th,.scoreboard td,.results-table th,.results-table td,.reports-table th,.reports-table td{padding:8px 7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.scoreboard th,.results-table th,.reports-table th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}.score-model{max-width:155px;overflow-wrap:anywhere}.mini-progress{height:5px;width:80px;background:#303b37;border-radius:5px;overflow:hidden;margin-top:4px}.mini-progress span{display:block;height:100%;background:var(--green)}.score{white-space:nowrap;color:#c2e2c8}.table-state{text-align:center;color:var(--muted);padding:20px 10px!important}.run-progress{height:7px;margin:0 16px 12px;background:#303b37;border-radius:6px;overflow:hidden}.run-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#608e69,#a6d49d);transition:width .3s}.result-row{cursor:pointer}.result-row:hover{background:#ffffff08}.pass-icon{font-weight:800;color:var(--green)}.fail-icon{font-weight:800;color:var(--red)}.qcell{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.detail-row td{background:#131a18;padding:10px}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.detail-label{font-size:10px;color:var(--muted);margin-bottom:4px}.reason{color:var(--muted);max-width:130px}.report-link{color:#a9d6b2;text-decoration:underline;cursor:pointer;white-space:nowrap}.report-link:hover{color:#d4f0d9}.report-head{padding:13px 16px 7px;display:flex;justify-content:space-between;align-items:center}.report-head h3{margin:0;font-size:13px}.report-view{padding:0 16px 16px;max-height:420px;overflow:auto}.markdown{font-size:12px;line-height:1.65;color:#d8e1d9;overflow-wrap:anywhere}.markdown h1,.markdown h2,.markdown h3{line-height:1.3;color:var(--text);margin:15px 0 7px}.markdown h1{font-size:18px}.markdown h2{font-size:15px}.markdown h3{font-size:13px}.markdown p{margin:8px 0}.markdown table{border-collapse:collapse;width:100%;font-size:11px;display:block;overflow:auto}.markdown th,.markdown td{border:1px solid var(--line);padding:5px 7px;text-align:left}.markdown code{font-family:ui-monospace,monospace;background:#0b1110;padding:1px 4px;border-radius:4px}.markdown pre{margin:8px 0}.markdown ul{padding-left:20px}.err-banner{margin:12px 16px;background:#402725;border:1px solid #784840;color:#f2b7ac;padding:9px;border-radius:8px;font-size:12px}.footer-note{padding:0 16px 14px;color:var(--muted);font-size:10px}
+@media(max-width:1020px){.layout{grid-template-columns:1fr}.chat-panel{min-height:650px}.chat-scroll{max-height:700px}}
+@media(max-width:620px){.topbar{padding:0 12px;gap:9px;height:58px}.brand{font-size:14px}.model-select{min-width:110px;max-width:150px}.model-state{display:none}.think-toggle{font-size:11px}.new-chat{padding:7px;font-size:11px}.layout{padding:12px;gap:12px}.bench-controls{grid-template-columns:1fr}.chat-scroll{padding:12px}.question{max-width:96%}.detail-grid{grid-template-columns:1fr}.chat-panel{min-height:560px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">People Assistance <span>—</span> Tester</div>
+  <span id="mockBadge" class="mock" hidden>MOCK</span>
+  <div class="top-controls">
+    <span id="modelDot" class="dot" aria-label="model status"></span>
+    <select id="modelSelect" class="model-select" aria-label="Loaded model"><option>Loading models…</option></select>
+    <button id="refreshModels" class="refresh" title="Refresh loaded models" aria-label="Refresh loaded models">↻</button>
+    <label class="think-toggle"><input id="askThinking" type="checkbox"> Thinking</label>
+    <button id="newChat" class="new-chat">New chat</button>
+  </div>
+</header>
+<main class="layout">
+  <section class="panel chat-panel">
+    <div class="panel-head"><h2>Question console</h2><span id="sessionLabel" class="hint">New session</span></div>
+    <div id="chat" class="chat-scroll"><div class="empty"><div class="empty-icon">⌕</div><strong>Ask about assistance records</strong><br>Try a question in English or Arabic. Ask about Saeed to see the clarification flow.</div></div>
+    <form id="askForm" class="chat-form"><input id="questionInput" dir="auto" autocomplete="off" placeholder="Ask a question about the records…" required><button id="askButton" class="ask" type="submit">Ask</button></form>
+  </section>
+  <aside class="right-col">
+    <section class="panel">
+      <div class="panel-head"><h2>Benchmark matrix</h2><span class="hint">Same questions for each combination</span></div>
+      <div class="bench-controls">
+        <div class="field"><label for="countSelect">Question count</label><select id="countSelect"><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="all">All</option></select></div>
+        <div class="field"><label for="seedInput">Seed</label><input id="seedInput" type="number" value="42"></div>
+        <div class="field"><label>Models</label><div id="benchModels" class="model-checks"><span class="hint">Loading…</span></div></div>
+        <div class="field"><label>Thinking settings</label><div class="thinking-checks"><label class="checkline"><input type="checkbox" class="thinkingCheck" value="false" checked> Off</label><label class="checkline"><input type="checkbox" class="thinkingCheck" value="true" checked> On</label></div></div>
+      </div>
+      <div class="bench-actions"><span id="benchThinkingState" class="thinking-state">Thinking: off + on</span><button id="runBench" class="run-btn">Run test</button></div>
+      <div id="questionCount" class="question-count">Loading question coverage…</div>
+      <div id="benchError" class="err-banner" hidden></div>
+      <div id="runProgress" class="run-progress" hidden><span id="runProgressFill"></span></div>
+      <div class="scoreboard-wrap"><table class="scoreboard"><thead><tr><th>Model</th><th>Thinking</th><th>Status</th><th>Progress</th><th>Score</th><th>Avg ms</th><th>Report</th></tr></thead><tbody id="scoreboardBody"><tr><td colspan="7" class="table-state">Choose models and settings, then run a benchmark.</td></tr></tbody></table></div>
+      <div class="results-wrap"><table class="results-table"><thead><tr><th>Result</th><th>Model</th><th>Thinking</th><th>ID</th><th>Question</th><th>Reason</th><th>ms</th></tr></thead><tbody id="resultsBody"><tr><td colspan="7" class="table-state">Results will appear here.</td></tr></tbody></table></div>
+      <div id="summaryLine" class="footer-note" hidden></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Reports</h2><button id="reloadReports" title="Reload reports">↻</button></div>
+      <div class="reports-list-wrap"><table class="reports-table"><thead><tr><th>Name</th><th>Model</th><th>Thinking</th><th>Score</th><th>Created</th></tr></thead><tbody id="reportsBody"><tr><td colspan="5" class="table-state">Loading reports…</td></tr></tbody></table></div>
+      <div class="report-head"><h3 id="reportTitle">Report viewer</h3><span id="reportMeta" class="hint"></span></div>
+      <div id="reportView" class="report-view"><div class="hint">Select a report or finish a benchmark to view its markdown.</div></div>
+    </section>
+  </aside>
+</main>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const state = {mock:new URLSearchParams(location.search).get('mock')==='1', models:[], modelOk:false, session:crypto.randomUUID?crypto.randomUUID():String(Date.now()), busy:false, runId:null, pollTimer:null, reportCache:{}, mockRun:null, questions:{total:100,with_expected:15,questions:[]}};
+  const fmt = v => v == null ? '—' : Number(v).toLocaleString();
+  const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const wait = ms => new Promise(r=>setTimeout(r,ms));
+  function setMock(v=true){state.mock=v;$('#mockBadge').hidden=!v;}
+  function updateSession(){ $('#sessionLabel').textContent=state.session.slice(0,8)+'…'; }
+  function mockModel(){return {lm_studio_ok:true,active:'qwen/qwen3.5-9b',loaded:['qwen3.5-4b','qwen/qwen3.5-9b']};}
+  async function request(path, options={}){
+    if(state.mock) return mockRequest(path,options);
+    try{
+      const res=await fetch(path,{...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})}});
+      if(!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      const ct=res.headers.get('content-type')||'';
+      return ct.includes('json')?await res.json():await res.text();
+    }catch(e){setMock(true);return mockRequest(path,options);}
+  }
+  const jsonBody = opts => opts?.body ? JSON.parse(opts.body) : {};
+  function mockRequest(path,options={}){
+    const body=jsonBody(options);
+    if(path==='/api/model') return Promise.resolve(mockModel());
+    if(path==='/api/questions') return Promise.resolve(state.questions);
+    if(path==='/api/reset') return Promise.resolve({ok:true});
+    if(path==='/api/ask') return Promise.resolve(mockAsk(body.question,body.model));
+    if(path==='/api/choose') return Promise.resolve(mockAnswer(`Saeed (${body.person_reference}) received AED 41,000 in paid assistance this year.`,body.person_reference));
+    if(path==='/api/bench'){
+      const models=body.models?.length?body.models:mockModel().loaded;
+      const thinks=body.thinking?.length?body.thinking:[false,true];
+      const combos=[];for(const model of models)for(const thinking of thinks)combos.push({model,thinking,status:'queued',done:0,total:0,passed:0,avg_ms:null,report_path:null});
+      const requested=body.count==='all'||body.count===null?10:Number(body.count||10);
+      state.mockRun={start:Date.now(),combos,results:[],total:requested*combos.length,summary_path:null,seed:body.seed||42};
+      return Promise.resolve({run_id:'mock-'+Date.now()});
+    }
+    if(path.startsWith('/api/bench/')) return Promise.resolve(mockBenchStatus());
+    if(path==='/api/reports') return Promise.resolve(mockReports());
+    if(path.startsWith('/api/reports/')) return Promise.resolve(mockReport(decodeURIComponent(path.slice('/api/reports/'.length))));
+    return Promise.reject(new Error('Unknown mock endpoint: '+path));
+  }
+  function baseSteps(person={person_reference:'P001',name_en:'Ahmed Al Mansoori'}){
+    return {query_spec:{mode:'aggregate',person:{name:'Ahmed'},metrics:['paid_aed'],period:{mode:'preset',name:'this_year'}},person,resolved_period:{label:'this year',start:'2026-01-01',end_exclusive:'2026-12-08'},sql:'SELECT SUM(paid_amount) AS paid_aed FROM v_exec_assistance WHERE person_id = :person_id_1 AND paid_date >= :start_1 AND paid_date < :end_1',params:{person_id_1:person.person_reference,start_1:'2026-01-01',end_1:'2026-12-08'},columns:['paid_aed'],rows:[[46250]],row_count:1,truncated:false};
+  }
+  function mockAnswer(answer,ref='P001'){
+    const person=ref==='P001'?{person_reference:'P001',name_en:'Ahmed Al Mansoori'}:{person_reference:ref,name_en:ref.startsWith('P015')?'Saeed Al Dhaheri':'Saeed Al Neyadi'};
+    return {status:'answer',answer,candidates:[],steps:baseSteps(person),sql_calls:2,repairs:0,timing_ms:{llm:680,db:4,total:721},model:$('#modelSelect').value||mockModel().active,thinking:$('#askThinking').checked,error:null};
+  }
+  function mockAsk(question,model){
+    const q=String(question||'').toLowerCase();
+    if(q.includes('saeed')||q.includes('سعيد')) return {status:'clarify',answer:'I found 3 people named Saeed. Which one?',candidates:[{person_reference:'P015',name_en:'Saeed Al Dhaheri',name_ar:'سعيد الظاهري',occupation:'Farmer',registered_at:'2023-09-12',total_paid_aed:41000},{person_reference:'P039',name_en:'Saeed Al Neyadi',name_ar:'سعيد النيادي',occupation:'Teacher',registered_at:'2024-02-03',total_paid_aed:27500},{person_reference:'P070',name_en:'Saeed Al Neyadi',name_ar:'سعيد النيادي',occupation:'Driver',registered_at:'2025-06-19',total_paid_aed:18000}],steps:{query_spec:{mode:'aggregate',person:{name:'Saeed'},metrics:['paid_aed'],period:{mode:'preset',name:'this_year'}},person:null,resolved_period:null,sql:null,params:null,columns:null,rows:null,row_count:null,truncated:false},sql_calls:1,repairs:0,timing_ms:{llm:530,db:2,total:551},model,thinking:$('#askThinking').checked,error:null};
+    if(/error|explode|fail/.test(q)) return {status:'error',answer:'The request could not be completed.',candidates:[],steps:{query_spec:null,person:null,resolved_period:null,sql:null,params:null,columns:null,rows:null,row_count:null,truncated:false},sql_calls:0,repairs:0,timing_ms:{llm:180,db:0,total:180},model,thinking:$('#askThinking').checked,error:{stage:'llm',message:'Mock LLM error for demonstration.'}};
+    if(/not found|unknown person|no such/.test(q)) return {status:'not_found',answer:'I could not find a person matching that question.',candidates:[],steps:{query_spec:{mode:'aggregate',person:{name:'Unknown'},metrics:['paid_aed'],period:{mode:'preset',name:'this_year'}},person:null,resolved_period:null,sql:null,params:null,columns:null,rows:null,row_count:null,truncated:false},sql_calls:1,repairs:0,timing_ms:{llm:420,db:3,total:439},model,thinking:$('#askThinking').checked,error:null};
+    if(/unsupported|weather|capital of/.test(q)) return {status:'unsupported',answer:'I cannot express that question with the supported assistance metrics yet.',candidates:[],steps:{query_spec:null,person:null,resolved_period:null,sql:null,params:null,columns:null,rows:null,row_count:null,truncated:false},sql_calls:0,repairs:0,timing_ms:{llm:390,db:0,total:399},model,thinking:$('#askThinking').checked,error:null};
+    return mockAnswer('Ahmed Al Mansoori (P001) received AED 46,250 in net paid assistance this year.');
+  }
+  const mockQuestions=Array.from({length:10},(_,i)=>({model:'',thinking:false,id:`Q${String(31+i).padStart(3,'0')}`,question:['Who is the top beneficiary this year?','How much was paid to P001 this year?','How many grants did Ahmed get?','What was refunded this year?','List medical assistance for P015.','Who received work assistance?','How much was approved but unpaid?','How many requests were rejected?','What is the total paid amount?','Which person had the most grants?'][i],pass:[true,true,false,true,true,false,true,false,true,true][i],reason:[true,true,false,true,true,false,true,false,true,true][i]?'ok':'wrong_value',expected_summary:`Expected result for question Q${String(31+i).padStart(3,'0')}`,actual_answer:`Mock answer for question Q${String(31+i).padStart(3,'0')}`,ms:980+i*73,sql_calls:1}));
+  function mockBenchStatus(){
+    const r=state.mockRun;if(!r)return {status:'error',combos:[],results:[],summary_path:null};
+    const elapsed=Date.now()-r.start, perCombo=3200, perQuestion=300;
+    let remaining=elapsed, global=0;
+    r.combos.forEach((c,ci)=>{
+      const elapsedCombo=Math.max(0,remaining-ci*perCombo);
+      const done=Math.min(10,Math.floor(elapsedCombo/perQuestion));
+      c.total=10;c.done=done;c.passed=mockQuestions.slice(0,done).filter(x=>x.pass).length;c.avg_ms=done?1240+ci*930: null;
+      c.status=done>=10?'done':(ci===Math.floor(elapsed/perCombo)?'running':'queued');
+      c.report_path=done>=10?`reports/mock_${encodeURIComponent(c.model)}_${c.thinking?'think-on':'think-off'}_10q.md`:null;
+      for(let j=0;j<done;j++){
+        const key=`${ci}-${j}`;
+        if(!r.results.some(x=>x._key===key)) r.results.push({...mockQuestions[j],_key:key,model:c.model,thinking:c.thinking});
+      }
+      global+=done;
+    });
+    r.results.sort((a,b)=>a.model.localeCompare(b.model)||Number(a.thinking)-Number(b.thinking)||a.id.localeCompare(b.id));
+    const finished=r.combos.every(c=>c.status==='done');
+    if(finished)r.summary_path='reports/mock_matrix_summary.md';
+    return {status:finished?'done':'running',seed:r.seed,count:10,combos:r.combos,results:r.results.map(({_key,...x})=>x),summary_path:r.summary_path};
+  }
+  function mockReports(){
+    const rows=[{name:'mock_matrix_summary.md',model:'Matrix run',thinking:'off + on',score:'—',created:'2026-12-07T12:00:00'}];
+    if(state.mockRun?.combos)state.mockRun.combos.forEach(c=>{if(c.report_path)rows.unshift({name:c.report_path.split('/').pop(),model:c.model,thinking:c.thinking,score:`${c.passed}/${c.total}`,created:'2026-12-07T12:00:00'});});
+    return rows;
+  }
+  function mockReport(name){
+    if(name.includes('summary'))return '# Matrix benchmark summary\n\n| Model | Thinking | Score | Avg ms | p95 ms |\n|---|---|---:|---:|---:|\n| qwen3.5-4b | off | 8/10 | 1240 | 1800 |\n| qwen3.5-4b | on | 7/10 | 2170 | 3100 |\n| qwen/qwen3.5-9b | off | 9/10 | 1420 | 2100 |\n| qwen/qwen3.5-9b | on | 8/10 | 2980 | 4200 |\n\n## Results by question\n\n| ID | 4b off | 4b on | 9b off | 9b on |\n|---|---|---|---|---|\n| Q031 | pass | pass | pass | pass |\n| Q033 | fail | pass | pass | fail |\n\n```text\nMock report generated for UI preview.\n```';
+    return `# Benchmark report\n\n**Model:** ${name}\n\n| ID | Result | ms |\n|---|---|---:|\n| Q031 | pass | 1210 |\n| Q033 | fail | 1350 |\n\n## Notes\n\nThis is a mock report body for demonstrating the report viewer.`;
+  }
+  async function loadModels(){
+    $('#refreshModels').disabled=true;
+    try{
+      const data=await request('/api/model');state.modelOk=!!data.lm_studio_ok;state.models=Array.isArray(data.loaded)?data.loaded:[];
+      if(state.mock&&(!state.models.length))state.models=mockModel().loaded;
+      $('#modelDot').classList.toggle('ok',state.modelOk);$('#modelDot').title=state.modelOk?'LM Studio reachable':'LM Studio unavailable';
+      const sel=$('#modelSelect'),old=sel.value;sel.innerHTML='';
+      if(!state.models.length){sel.add(new Option(state.modelOk?'No models loaded':'LM Studio unavailable',''));}
+      else state.models.forEach(m=>sel.add(new Option(m,m)));
+      sel.value=state.models.includes(old)?old:(state.models.includes(data.active)?data.active:state.models[0]||'');
+      renderModelChecks();
+    }catch(e){setMock(true);const data=mockModel();state.models=data.loaded;state.modelOk=true;$('#modelDot').classList.add('ok');const sel=$('#modelSelect');sel.innerHTML='';state.models.forEach(m=>sel.add(new Option(m,m)));sel.value=data.active;renderModelChecks();}
+    finally{$('#refreshModels').disabled=false;}
+  }
+  function renderModelChecks(){
+    const host=$('#benchModels'),prior=new Set($$('.modelCheck:checked').map(x=>x.value));host.innerHTML='';
+    if(!state.models.length){host.innerHTML='<span class="hint">No loaded models</span>';return;}
+    state.models.forEach((m,i)=>{const label=document.createElement('label');label.className='checkline model-choice';const cb=document.createElement('input');cb.type='checkbox';cb.className='modelCheck';cb.value=m;cb.checked=!prior.size||prior.has(m);const span=document.createElement('span');span.textContent=m;span.title=m;label.append(cb,span);host.append(label);});
+  }
+  function renderSteps(steps){
+    if(!steps)return '';
+    const block=(title,content,raw)=>`<div class="step-block"><div class="step-title">${title}<button type="button" class="copy" data-copy="${esc(raw)}">Copy</button></div>${content}</div>`;
+    const parts=[];
+    if(steps.query_spec!=null)parts.push(block('QuerySpec',`<pre>${esc(JSON.stringify(steps.query_spec,null,2))}</pre>`,JSON.stringify(steps.query_spec,null,2)));
+    if(steps.person!=null)parts.push(block('Resolved person',`<pre>${esc(JSON.stringify(steps.person,null,2))}</pre>`,JSON.stringify(steps.person,null,2)));
+    if(steps.resolved_period!=null){const p=steps.resolved_period,txt=`${p.label||''}: ${p.start||'—'} → ${p.end_exclusive||'—'}`;parts.push(block('Resolved period',`<pre>${esc(txt)}</pre>`,txt));}
+    if(steps.sql!=null){const params=JSON.stringify(steps.params??{},null,2);parts.push(block('SQL and params',`<pre>${esc(steps.sql)}\n\nParams:\n${esc(params)}</pre>`,`${steps.sql}\n\nParams:\n${params}`));}
+    if(Array.isArray(steps.rows)){
+      const cols=steps.columns||[];let table='<div style="overflow:auto"><table class="data-table"><thead><tr>'+cols.map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+steps.rows.map(row=>'<tr>'+row.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>';
+      if(!cols.length)table=`<pre>${esc(JSON.stringify(steps.rows,null,2))}</pre>`;
+      if(steps.truncated)table+='<div class="truncate-note">Rows truncated at 200.</div>';
+      const raw=JSON.stringify({columns:cols,rows:steps.rows,truncated:!!steps.truncated},null,2);parts.push(block('Rows',table,raw));
+    }
+    return parts.length?`<details class="steps"><summary>Steps</summary>${parts.join('')}</details>`:'';
+  }
+  function resultMarkup(result){
+    const status=result.status||'error',timing=result.timing_ms||{};let extra='';
+    if(result.error)extra=`<div class="truncate-note">${esc(result.error.stage||'error')}: ${esc(result.error.message||'')}</div>`;
+    if(status==='clarify'&&Array.isArray(result.candidates))extra='<div class="candidates">'+result.candidates.map(c=>`<button class="candidate" data-person="${esc(c.person_reference)}" type="button"><span class="candidate-name"><span dir="auto">${esc(c.name_en||'')} · ${esc(c.person_reference)}</span><span>${fmt(c.total_paid_aed)} AED</span></span><span class="candidate-meta" dir="auto">${esc(c.name_ar||'')} · ${esc(c.occupation||'')} · registered ${esc(c.registered_at||'')}</span></button>`).join('')+'</div>';
+    return `<div class="result"><div class="result-top"><div class="answer" dir="auto">${esc(result.answer||'')}</div><span class="status status-${esc(status)}">${esc(status)}</span></div>${extra}<div class="timing"><span>Total ${fmt(timing.total)} ms</span><span>LLM ${fmt(timing.llm)} ms</span><span>DB ${fmt(timing.db)} ms</span><span class="sql-count">SQL calls ${fmt(result.sql_calls)}</span></div>${renderSteps(result.steps)}</div>`;
+  }
+  function appendTurn(question,result){
+    const chat=$('#chat');const empty=chat.querySelector('.empty');if(empty)empty.remove();
+    const turn=document.createElement('article');turn.className='turn';turn.innerHTML=`<div class="question" dir="auto">${esc(question)}</div>${resultMarkup(result)}`;chat.append(turn);chat.scrollTop=chat.scrollHeight;
+    turn.querySelectorAll('[data-copy]').forEach(btn=>btn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(btn.dataset.copy);btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy',900);}catch{btn.textContent='Unavailable';}}));
+    turn.querySelectorAll('[data-person]').forEach(btn=>btn.addEventListener('click',()=>choosePerson(btn.dataset.person,question,turn)));
+  }
+  async function choosePerson(ref,question,turn){
+    if(state.busy)return;setBusy(true);const loading=addLoading(turn,`Choosing ${ref}`);
+    try{const data=await request('/api/choose',{method:'POST',body:JSON.stringify({session_id:state.session,person_reference:ref})});loading.remove();appendTurn(`Selected ${ref} for: ${question}`,data);}
+    catch(e){loading.remove();appendTurn(`Selected ${ref} for: ${question}`,{status:'error',answer:e.message,error:{stage:'person',message:e.message},timing_ms:{},steps:null});}
+    finally{setBusy(false);}
+  }
+  function addLoading(parent,label){const el=document.createElement('div');el.className='result';el.innerHTML=`<span class="spinner"></span><span>${esc(label)}… <span class="elapsed">0.0</span>s</span>`;parent.append(el);const start=Date.now(),timer=setInterval(()=>{const x=el.querySelector('.elapsed');if(x)x.textContent=((Date.now()-start)/1000).toFixed(1);},100);el._timer=timer;return el;}
+  function setBusy(v){state.busy=v;$('#askButton').disabled=v;$('#questionInput').disabled=v;$('#askButton').innerHTML=v?'<span class="spinner"></span>Working':'Ask';}
+  $('#askForm').addEventListener('submit',async e=>{
+    e.preventDefault();const question=$('#questionInput').value.trim();if(!question||state.busy)return;
+    const model=$('#modelSelect').value;if(!model){appendTurn(question,{status:'error',answer:'No model is loaded. Refresh the model list after loading one in LM Studio.',steps:null,timing_ms:{},sql_calls:0,error:{stage:'llm',message:'No model selected.'}});return;}
+    $('#questionInput').value='';const parent=document.createElement('article');parent.className='turn';parent.innerHTML=`<div class="question" dir="auto">${esc(question)}</div>`;$('#chat').querySelector('.empty')?.remove();$('#chat').append(parent);const loading=addLoading(parent,'Thinking');setBusy(true);
+    try{const data=await request('/api/ask',{method:'POST',body:JSON.stringify({session_id:state.session,question,thinking:$('#askThinking').checked,model})});clearInterval(loading._timer);loading.remove();const result=document.createElement('div');result.innerHTML=resultMarkup(data);parent.append(result.firstElementChild);parent.querySelectorAll('[data-copy]').forEach(btn=>btn.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(btn.dataset.copy);btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy',900);}catch{btn.textContent='Unavailable';}}));parent.querySelectorAll('[data-person]').forEach(btn=>btn.addEventListener('click',()=>choosePerson(btn.dataset.person,question,parent)));}
+    catch(err){clearInterval(loading._timer);loading.remove();const result={status:'error',answer:'Request failed.',steps:null,timing_ms:{},sql_calls:0,error:{stage:'error',message:err.message}};parent.insertAdjacentHTML('beforeend',resultMarkup(result));}
+    finally{setBusy(false);$('#chat').scrollTop=$('#chat').scrollHeight;}
+  });
+  $('#newChat').addEventListener('click',async()=>{const old=state.session;state.session=crypto.randomUUID?crypto.randomUUID():String(Date.now());updateSession();await request('/api/reset',{method:'POST',body:JSON.stringify({session_id:old})});$('#chat').innerHTML='<div class="empty"><div class="empty-icon">⌕</div><strong>Ask about assistance records</strong><br>Try a question in English or Arabic. Ask about Saeed to see the clarification flow.</div>';$('#questionInput').value='';});
+  $('#refreshModels').addEventListener('click',loadModels);
+  $('#askThinking').addEventListener('change',()=>{});
+  $$('.thinkingCheck').forEach(x=>x.addEventListener('change',syncThinking));
+  function syncThinking(){const vals=$$('.thinkingCheck:checked').map(x=>x.value==='true'?'on':'off');$('#benchThinkingState').textContent='Thinking: '+(vals.length?vals.join(' + '):'none selected');}
+  function getSelectedModels(){return $$('.modelCheck:checked').map(x=>x.value);}
+  $('#runBench').addEventListener('click',startBench);
+  async function startBench(){
+    const models=getSelectedModels(),thinking=$$('.thinkingCheck:checked').map(x=>x.value==='true');
+    if(!models.length||!thinking.length){$('#benchError').hidden=false;$('#benchError').textContent='Select at least one model and one thinking setting.';return;}
+    $('#benchError').hidden=true;$('#runBench').disabled=true;$('#resultsBody').innerHTML='<tr><td colspan="7" class="table-state">Starting benchmark…</td></tr>';$('#scoreboardBody').innerHTML='<tr><td colspan="7" class="table-state">Starting combinations…</td></tr>';$('#runProgress').hidden=false;$('#summaryLine').hidden=true;
+    const count=$('#countSelect').value;const payload={count:count==='all'?null:Number(count),seed:Number($('#seedInput').value||42),models,thinking};
+    try{const started=await request('/api/bench',{method:'POST',body:JSON.stringify(payload)});state.runId=started.run_id;await pollBench();}
+    catch(e){$('#benchError').hidden=false;$('#benchError').textContent='Benchmark failed: '+e.message;$('#runProgress').hidden=true;$('#runBench').disabled=false;}
+  }
+  async function pollBench(){
+    if(!state.runId)return;
+    try{
+      const data=await request('/api/bench/'+encodeURIComponent(state.runId));renderBench(data);
+      if(data.status==='running'){state.pollTimer=setTimeout(pollBench,1000);return;}
+      $('#runBench').disabled=false;$('#runProgress').hidden=true;
+      if(data.status==='error'){$('#benchError').hidden=false;$('#benchError').textContent='The benchmark run returned an error.';return;}
+      if(data.summary_path){$('#summaryLine').hidden=false;$('#summaryLine').innerHTML=`Matrix run complete. <a class="report-link" data-report="${esc(data.summary_path)}">Open summary report</a>`;$('#summaryLine').querySelector('[data-report]').addEventListener('click',()=>openReport(data.summary_path));}
+      loadReports();
+    }catch(e){$('#benchError').hidden=false;$('#benchError').textContent='Could not read benchmark progress: '+e.message;state.pollTimer=setTimeout(pollBench,1500);}
+  }
+  function renderBench(data){
+    const combos=data.combos||[],results=data.results||[];let done=0,total=0;
+    $('#scoreboardBody').innerHTML=combos.length?combos.map(c=>{
+      done+=Number(c.done||0);total+=Number(c.total||0);const pct=c.total?Math.round(c.done/c.total*100):0;const score=c.done?`${c.passed}/${c.done}`:'—';const report=c.report_path?`<a class="report-link" data-report="${esc(c.report_path)}">Open</a>`:'—';
+      return `<tr><td class="score-model">${esc(c.model)}</td><td>${c.thinking?'on':'off'}</td><td>${esc(c.status)}</td><td>${fmt(c.done)}/${fmt(c.total)}<div class="mini-progress"><span style="width:${pct}%"></span></div></td><td class="score">${score}</td><td>${fmt(c.avg_ms)}</td><td>${report}</td></tr>`;
+    }).join(''):'<tr><td colspan="7" class="table-state">No combinations were returned.</td></tr>';
+    $('#scoreboardBody').querySelectorAll('[data-report]').forEach(a=>a.addEventListener('click',()=>openReport(a.dataset.report)));
+    const pct=total?Math.round(done/total*100):0;$('#runProgressFill').style.width=pct+'%';$('#runProgress').title=`${done} of ${total} questions completed across combinations`;
+    const sorted=[...results].sort((a,b)=>a.model.localeCompare(b.model)||Number(a.thinking)-Number(b.thinking)||a.id.localeCompare(b.id));
+    $('#resultsBody').innerHTML=sorted.length?sorted.map((r,i)=>`<tr class="result-row" data-result="${i}"><td class="${r.pass?'pass-icon':'fail-icon'}">${r.pass?'✓':'✕'}</td><td class="score-model">${esc(r.model)}</td><td>${r.thinking?'on':'off'}</td><td>${esc(r.id)}</td><td class="qcell" title="${esc(r.question)}">${esc(r.question)}</td><td class="reason">${esc(r.reason)}</td><td>${fmt(r.ms)}</td></tr><tr class="detail-row" data-detail="${i}" hidden><td colspan="7"><div class="detail-grid"><div><div class="detail-label">Expected</div><pre>${esc(r.expected_summary||'—')}</pre></div><div><div class="detail-label">Actual answer</div><pre>${esc(r.actual_answer||'—')}</pre></div></div></td></tr>`).join(''):'<tr><td colspan="7" class="table-state">Waiting for results…</td></tr>';
+    $('#resultsBody').querySelectorAll('.result-row').forEach(row=>row.addEventListener('click',()=>{const d=$(`[data-detail="${row.dataset.result}"]`);d.hidden=!d.hidden;}));
+  }
+  async function loadQuestions(){const d=await request('/api/questions');state.questions=d;$('#questionCount').textContent=`${fmt(d.with_expected)} of ${fmt(d.total)} questions have expected answers`;}
+  async function loadReports(){
+    try{const rows=await request('/api/reports');$('#reportsBody').innerHTML=rows.length?rows.map(r=>`<tr><td><a class="report-link" data-report="${esc(r.name)}">${esc(r.name)}</a></td><td>${esc(r.model)}</td><td>${typeof r.thinking==='boolean'?(r.thinking?'on':'off'):esc(r.thinking)}</td><td>${esc(r.score)}</td><td>${esc(r.created)}</td></tr>`).join(''):'<tr><td colspan="5" class="table-state">No reports yet.</td></tr>';
+      $('#reportsBody').querySelectorAll('[data-report]').forEach(a=>a.addEventListener('click',()=>openReport(a.dataset.report)));
+    }catch(e){$('#reportsBody').innerHTML='<tr><td colspan="5" class="table-state">Could not load reports.</td></tr>';}
+  }
+  $('#reloadReports').addEventListener('click',loadReports);
+  async function openReport(path){
+    const name=String(path||'').split('/').pop();$('#reportTitle').textContent=name||'Report viewer';$('#reportMeta').textContent='Loading…';$('#reportView').innerHTML='<span class="spinner"></span>Loading report…';
+    try{const markdown=await request('/api/reports/'+encodeURIComponent(name));$('#reportMeta').textContent='Markdown';$('#reportView').innerHTML=renderMarkdown(markdown);$('#reportView').scrollTop=0;}
+    catch(e){$('#reportMeta').textContent='';$('#reportView').textContent='Could not load report: '+e.message;}
+  }
+  function renderMarkdown(src){
+    const lines=String(src).split(/\r?\n/);let html='',inCode=false,code=[],table=[];
+    const flushTable=()=>{if(!table.length)return;const cells=row=>row.split('|').slice(1,-1).map(x=>x.trim());const rows=table.filter(x=>!/^\|?\s*:?-{3,}/.test(x));if(rows.length){html+='<table><thead><tr>'+cells(rows[0]).map(x=>`<th>${inlineMd(x)}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>'<tr>'+cells(r).map(x=>`<td>${inlineMd(x)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';}table=[];};
+    const inlineMd=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
+    for(const line of lines){
+      if(line.trim().startsWith('```')){flushTable();if(inCode){html+=`<pre>${esc(code.join('\n'))}</pre>`;code=[];inCode=false;}else inCode=true;continue;}
+      if(inCode){code.push(line);continue;}
+      if(/^\s*\|/.test(line)){table.push(line);continue;}flushTable();
+      const h=line.match(/^(#{1,3})\s+(.*)$/);if(h){html+=`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`;continue;}
+      if(/^[-*]\s+/.test(line)){html+=`<ul><li>${inlineMd(line.replace(/^[-*]\s+/,''))}</li></ul>`;continue;}
+      if(line.trim())html+=`<p>${inlineMd(line)}</p>`;
+    }
+    flushTable();if(inCode)html+=`<pre>${esc(code.join('\n'))}</pre>`;return `<div class="markdown">${html||'<p>(empty report)</p>'}</div>`;
+  }
+  $('#modelSelect').addEventListener('change',()=>{});
+  updateSession();syncThinking();setMock(state.mock);
+  Promise.all([loadModels(),loadQuestions(),loadReports()]).catch(()=>{});
+})();
+</script>
+</body>
+</html>

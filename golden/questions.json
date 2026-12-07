@@ -1,0 +1,608 @@
+[
+ {
+  "id": "Q001",
+  "question": "How many grants did Ahmed Al Mansoori (P001) get till now?",
+  "follow_up_of": null,
+  "intent": "P: total_paid_grants"
+ },
+ {
+  "id": "Q002",
+  "question": "How many assistance requests has Ahmed Al Mansoori submitted in total?",
+  "follow_up_of": null,
+  "intent": "P: total_requests"
+ },
+ {
+  "id": "Q003",
+  "question": "How many grants were approved for Ahmed Al Mansoori?",
+  "follow_up_of": null,
+  "intent": "P: total_grants"
+ },
+ {
+  "id": "Q004",
+  "question": "How much money has Ahmed Al Mansoori received since registration?",
+  "follow_up_of": null,
+  "intent": "P: total_paid_aed"
+ },
+ {
+  "id": "Q005",
+  "question": "What is the total amount Ahmed Al Mansoori requested?",
+  "follow_up_of": null,
+  "intent": "P: total_requested_aed"
+ },
+ {
+  "id": "Q006",
+  "question": "How much was approved for Ahmed Al Mansoori overall?",
+  "follow_up_of": null,
+  "intent": "P: total_approved_aed"
+ },
+ {
+  "id": "Q007",
+  "question": "When did Ahmed Al Mansoori receive the first grant?",
+  "follow_up_of": null,
+  "intent": "A: MIN(paid_date), paid only"
+ },
+ {
+  "id": "Q008",
+  "question": "When did Ahmed Al Mansoori receive the last grant?",
+  "follow_up_of": null,
+  "intent": "A: MAX(paid_date), paid only"
+ },
+ {
+  "id": "Q009",
+  "question": "What was Ahmed Al Mansoori's largest paid grant?",
+  "follow_up_of": null,
+  "intent": "A: max paid amount, all ties with dates"
+ },
+ {
+  "id": "Q010",
+  "question": "Show Ahmed Al Mansoori's entire assistance history.",
+  "follow_up_of": null,
+  "intent": "A: request reference, dates, category, status, requested, approved, paid, refunds; newest first"
+ },
+ {
+  "id": "Q011",
+  "question": "What is Ahmed Al Mansoori's average interval between grants this year?",
+  "follow_up_of": null,
+  "intent": "A: average paid-event gap, YTD"
+ },
+ {
+  "id": "Q012",
+  "question": "What was Ahmed Al Mansoori's interval between grants last year?",
+  "follow_up_of": null,
+  "intent": "A: average paid-event gap, full prior year"
+ },
+ {
+  "id": "Q013",
+  "question": "How many days since Ahmed Al Mansoori's last grant?",
+  "follow_up_of": null,
+  "intent": "A: as_of date minus MAX paid_date"
+ },
+ {
+  "id": "Q014",
+  "question": "What is Ahmed Al Mansoori's shortest gap between grants this year?",
+  "follow_up_of": null,
+  "intent": "A: minimum paid-event gap, YTD"
+ },
+ {
+  "id": "Q015",
+  "question": "What is Ahmed Al Mansoori's longest gap between grants this year?",
+  "follow_up_of": null,
+  "intent": "A: maximum paid-event gap, YTD"
+ },
+ {
+  "id": "Q016",
+  "question": "Show the dates and gaps between each of Ahmed Al Mansoori's grants this year.",
+  "follow_up_of": null,
+  "intent": "A: ordered paid dates and LAG day differences; first NULL"
+ },
+ {
+  "id": "Q017",
+  "question": "How often did Ahmed Al Mansoori request assistance this year?",
+  "follow_up_of": null,
+  "intent": "A: count requests and average request-event gap, YTD"
+ },
+ {
+  "id": "Q018",
+  "question": "Is Ahmed Al Mansoori receiving grants more frequently this year than during the same period last year?",
+  "follow_up_of": null,
+  "intent": "A: paired YTD/prior YTD count and mean gap; state both metrics"
+ },
+ {
+  "id": "Q019",
+  "question": "What is Fatima Al Zaabi's grant interval this year?",
+  "follow_up_of": null,
+  "intent": "A: one event, interval NULL"
+ },
+ {
+  "id": "Q020",
+  "question": "What is Mohammed Al Balushi's grant interval this year?",
+  "follow_up_of": null,
+  "intent": "A: zero events, interval NULL"
+ },
+ {
+  "id": "Q021",
+  "question": "How many grants did Ahmed Al Mansoori receive this year?",
+  "follow_up_of": null,
+  "intent": "A: paid count YTD"
+ },
+ {
+  "id": "Q022",
+  "question": "How many did Ahmed Al Mansoori receive last year?",
+  "follow_up_of": null,
+  "intent": "A: paid count full prior year"
+ },
+ {
+  "id": "Q023",
+  "question": "How many grants did Ahmed Al Mansoori get this month?",
+  "follow_up_of": null,
+  "intent": "A: paid count MTD"
+ },
+ {
+  "id": "Q024",
+  "question": "How many grants did Ahmed Al Mansoori get last month?",
+  "follow_up_of": null,
+  "intent": "A: paid count prior calendar month"
+ },
+ {
+  "id": "Q025",
+  "question": "How much did Ahmed Al Mansoori receive this year?",
+  "follow_up_of": null,
+  "intent": "A: paid sum YTD"
+ },
+ {
+  "id": "Q026",
+  "question": "How much did Ahmed Al Mansoori receive last year?",
+  "follow_up_of": null,
+  "intent": "A: paid sum full prior year"
+ },
+ {
+  "id": "Q027",
+  "question": "How much did Ahmed Al Mansoori receive this month?",
+  "follow_up_of": null,
+  "intent": "A: paid sum MTD"
+ },
+ {
+  "id": "Q028",
+  "question": "How much did Ahmed Al Mansoori receive last month?",
+  "follow_up_of": null,
+  "intent": "A: paid sum prior calendar month"
+ },
+ {
+  "id": "Q029",
+  "question": "How many times did Ahmed Al Mansoori ask for help in the last 30 days?",
+  "follow_up_of": null,
+  "intent": "A: request count rolling 30 days"
+ },
+ {
+  "id": "Q030",
+  "question": "How much assistance has Ahmed Al Mansoori received in the last 12 months?",
+  "follow_up_of": null,
+  "intent": "A: paid sum rolling 12 months"
+ },
+ {
+  "id": "Q031",
+  "question": "Who is the top beneficiary this year?",
+  "follow_up_of": null,
+  "intent": "A: group person_id, paid sum YTD, greatest including ties"
+ },
+ {
+  "id": "Q032",
+  "question": "Who benefited the most this month?",
+  "follow_up_of": null,
+  "intent": "A: top paid sum MTD"
+ },
+ {
+  "id": "Q033",
+  "question": "Who received the most assistance last year?",
+  "follow_up_of": null,
+  "intent": "A: top paid sum prior calendar year"
+ },
+ {
+  "id": "Q034",
+  "question": "Who was the top beneficiary last month?",
+  "follow_up_of": null,
+  "intent": "A: top paid sum prior calendar month"
+ },
+ {
+  "id": "Q035",
+  "question": "Show the top 10 beneficiaries of all time by amount received.",
+  "follow_up_of": null,
+  "intent": "P: sort total_paid_aed descending, positive only"
+ },
+ {
+  "id": "Q036",
+  "question": "Who received the most grants this year?",
+  "follow_up_of": null,
+  "intent": "A: max grouped paid count YTD"
+ },
+ {
+  "id": "Q037",
+  "question": "Who requested assistance most often this month?",
+  "follow_up_of": null,
+  "intent": "A: max grouped request count MTD"
+ },
+ {
+  "id": "Q038",
+  "question": "Who received the largest single grant last year?",
+  "follow_up_of": null,
+  "intent": "A: top individual paid_amount prior year"
+ },
+ {
+  "id": "Q039",
+  "question": "Show the top five recipients of medical assistance this year.",
+  "follow_up_of": null,
+  "intent": "A: medical paid sum per person YTD, top 5"
+ },
+ {
+  "id": "Q040",
+  "question": "Which five people received the most work-related assistance last year?",
+  "follow_up_of": null,
+  "intent": "A: work paid sum per person prior year, top 5"
+ },
+ {
+  "id": "Q041",
+  "question": "How much assistance did the Sheikh give this year?",
+  "follow_up_of": null,
+  "intent": "A: paid sum YTD"
+ },
+ {
+  "id": "Q042",
+  "question": "How much assistance was given last year?",
+  "follow_up_of": null,
+  "intent": "A: paid sum prior year"
+ },
+ {
+  "id": "Q043",
+  "question": "How much have we given this month?",
+  "follow_up_of": null,
+  "intent": "A: paid sum MTD"
+ },
+ {
+  "id": "Q044",
+  "question": "How much was paid last month?",
+  "follow_up_of": null,
+  "intent": "A: paid sum prior month"
+ },
+ {
+  "id": "Q045",
+  "question": "How many distinct people received assistance this year?",
+  "follow_up_of": null,
+  "intent": "A: COUNT DISTINCT person_id among paid events YTD"
+ },
+ {
+  "id": "Q046",
+  "question": "How many people received help last year?",
+  "follow_up_of": null,
+  "intent": "A: distinct paid recipients prior year"
+ },
+ {
+  "id": "Q047",
+  "question": "How many grants did we pay this year?",
+  "follow_up_of": null,
+  "intent": "A: paid count YTD"
+ },
+ {
+  "id": "Q048",
+  "question": "Show total assistance paid for each year in the five-year dataset.",
+  "follow_up_of": null,
+  "intent": "A: group paid_year, paid sums; label partial years"
+ },
+ {
+  "id": "Q049",
+  "question": "Show monthly amounts paid this year, including months with no grants.",
+  "follow_up_of": null,
+  "intent": "A: month grouping; deterministic January–as_of month zero-fill"
+ },
+ {
+  "id": "Q050",
+  "question": "How much assistance has been paid in total over the dataset?",
+  "follow_up_of": null,
+  "intent": "A: lifetime paid sum"
+ },
+ {
+  "id": "Q051",
+  "question": "How much cash assistance did Ahmed Al Mansoori receive this year?",
+  "follow_up_of": null,
+  "intent": "A: cash paid sum YTD"
+ },
+ {
+  "id": "Q052",
+  "question": "How many medical grants did Ahmed Al Mansoori receive in total?",
+  "follow_up_of": null,
+  "intent": "A: medical paid count lifetime"
+ },
+ {
+  "id": "Q053",
+  "question": "How much work-related assistance has Ahmed Al Mansoori received?",
+  "follow_up_of": null,
+  "intent": "A: work paid sum lifetime"
+ },
+ {
+  "id": "Q054",
+  "question": "Break down Ahmed Al Mansoori's assistance by category.",
+  "follow_up_of": null,
+  "intent": "A: group category, paid count and sum"
+ },
+ {
+  "id": "Q055",
+  "question": "Which category accounted for the most assistance this year?",
+  "follow_up_of": null,
+  "intent": "A: group category, top paid sum YTD"
+ },
+ {
+  "id": "Q056",
+  "question": "How much did the Sheikh provide for medical assistance last year?",
+  "follow_up_of": null,
+  "intent": "A: medical paid sum prior year"
+ },
+ {
+  "id": "Q057",
+  "question": "How many people received work support this year?",
+  "follow_up_of": null,
+  "intent": "A: work distinct paid recipients YTD"
+ },
+ {
+  "id": "Q058",
+  "question": "What were the most common reasons for medical assistance this year?",
+  "follow_up_of": null,
+  "intent": "A: medical request count by subcategory YTD, descending"
+ },
+ {
+  "id": "Q059",
+  "question": "Show all grants for equipment support last year.",
+  "follow_up_of": null,
+  "intent": "A: work/equipment paid records prior year"
+ },
+ {
+  "id": "Q060",
+  "question": "How much of this year's assistance was direct cash, as a percentage?",
+  "follow_up_of": null,
+  "intent": "A: 100 * cash gross paid / total gross paid YTD; NULL if denominator zero"
+ },
+ {
+  "id": "Q061",
+  "question": "How many requests are currently pending?",
+  "follow_up_of": null,
+  "intent": "A: pending count as_of"
+ },
+ {
+  "id": "Q062",
+  "question": "What is the total amount requested in pending applications?",
+  "follow_up_of": null,
+  "intent": "A: pending requested sum as_of"
+ },
+ {
+  "id": "Q063",
+  "question": "Does Ahmed Al Mansoori have any pending requests?",
+  "follow_up_of": null,
+  "intent": "A: pending rows/count for person"
+ },
+ {
+  "id": "Q064",
+  "question": "How many of Ahmed Al Mansoori's requests were rejected?",
+  "follow_up_of": null,
+  "intent": "P: rejected_requests"
+ },
+ {
+  "id": "Q065",
+  "question": "How many requests were rejected this year?",
+  "follow_up_of": null,
+  "intent": "A: rejected, decided_date YTD"
+ },
+ {
+  "id": "Q066",
+  "question": "How much was approved but remains unpaid?",
+  "follow_up_of": null,
+  "intent": "A: sum approved_amount - paid_amount for valid approvals"
+ },
+ {
+  "id": "Q067",
+  "question": "Which grants were approved this month?",
+  "follow_up_of": null,
+  "intent": "A: is_granted, decided_date MTD, even if paid later"
+ },
+ {
+  "id": "Q068",
+  "question": "How many requests were partially approved last year?",
+  "follow_up_of": null,
+  "intent": "A: valid approval with 0 < approved < requested, decided_date prior year, including paid status"
+ },
+ {
+  "id": "Q069",
+  "question": "What is the approval rate for decided requests this year?",
+  "follow_up_of": null,
+  "intent": "A: approved count / (approved + rejected) using decision date YTD; exclude pending/cancelled"
+ },
+ {
+  "id": "Q070",
+  "question": "Which pending requests have been waiting more than 30 days?",
+  "follow_up_of": null,
+  "intent": "A: pending, request age strictly >30 calendar days"
+ },
+ {
+  "id": "Q071",
+  "question": "Compare what Ahmed Al Mansoori received this year and the same period last year.",
+  "follow_up_of": null,
+  "intent": "A: paired YTD/prior YTD gross paid, difference and pct change"
+ },
+ {
+  "id": "Q072",
+  "question": "Is Ahmed Al Mansoori asking for more money than during the same period last year?",
+  "follow_up_of": null,
+  "intent": "A: paired request sums, difference and pct change"
+ },
+ {
+  "id": "Q073",
+  "question": "Compare total assistance this month with last month.",
+  "follow_up_of": null,
+  "intent": "A: full MTD vs equal elapsed prior-month period; label both"
+ },
+ {
+  "id": "Q074",
+  "question": "How does this year's total assistance compare with the entire previous year?",
+  "follow_up_of": null,
+  "intent": "A: YTD vs explicit full prior year sums, difference, pct"
+ },
+ {
+  "id": "Q075",
+  "question": "Which beneficiaries received more grants than during the same period last year?",
+  "follow_up_of": null,
+  "intent": "A: paired paid counts grouped by person, current > prior"
+ },
+ {
+  "id": "Q076",
+  "question": "Who had the biggest increase in requested amounts this year versus the same period last year?",
+  "follow_up_of": null,
+  "intent": "A: per-person paired requested sums, greatest positive absolute increase"
+ },
+ {
+  "id": "Q077",
+  "question": "How many more people received assistance this year than by the same date last year?",
+  "follow_up_of": null,
+  "intent": "A: paired distinct recipient counts, difference"
+ },
+ {
+  "id": "Q078",
+  "question": "Compare medical assistance paid this year with the same period last year.",
+  "follow_up_of": null,
+  "intent": "A: medical paired paid sums, difference and pct"
+ },
+ {
+  "id": "Q079",
+  "question": "Which month this year had the highest total assistance?",
+  "follow_up_of": null,
+  "intent": "A: grouped paid_month sums, max including ties"
+ },
+ {
+  "id": "Q080",
+  "question": "Show Ahmed Al Mansoori's yearly paid-grant count and total amount received.",
+  "follow_up_of": null,
+  "intent": "A: group paid_year, paid count and gross sum; label partial years"
+ },
+ {
+  "id": "Q081",
+  "question": "Who received more than 10 grants this year?",
+  "follow_up_of": null,
+  "intent": "A: group person, paid count YTD >10"
+ },
+ {
+  "id": "Q082",
+  "question": "Who submitted at least 3 requests in the last 30 days?",
+  "follow_up_of": null,
+  "intent": "A: group person, request count rolling 30 days >=3"
+ },
+ {
+  "id": "Q083",
+  "question": "Who had at least 2 paid grants this year with an average gap under 14 days?",
+  "follow_up_of": null,
+  "intent": "A: grouped paid gap stats YTD, count >=2 and mean gap <14"
+ },
+ {
+  "id": "Q084",
+  "question": "Which requests from this year lack supporting documents?",
+  "follow_up_of": null,
+  "intent": "A: requested_date YTD, has_documents=false; NULL only if explicitly missing"
+ },
+ {
+  "id": "Q085",
+  "question": "Show Ahmed Al Mansoori's requests over AED 20,000 this year.",
+  "follow_up_of": null,
+  "intent": "A: requested_amount >20000, request date YTD"
+ },
+ {
+  "id": "Q086",
+  "question": "Which beneficiaries received a grant within 7 days of their previous grant this year?",
+  "follow_up_of": null,
+  "intent": "A: grouped LAG over paid events YTD, any gap <=7; show dates/gap, no abuse conclusion"
+ },
+ {
+  "id": "Q087",
+  "question": "How much of Ahmed Al Mansoori's received assistance has been refunded?",
+  "follow_up_of": null,
+  "intent": "P: total_refunded_aed"
+ },
+ {
+  "id": "Q088",
+  "question": "What is Ahmed Al Mansoori's net assistance after refunds?",
+  "follow_up_of": null,
+  "intent": "P: total_paid_aed minus total_refunded_aed"
+ },
+ {
+  "id": "Q089",
+  "question": "Who returned part or all of their assistance?",
+  "follow_up_of": null,
+  "intent": "P: total_refunded_aed >0; person reference, gross/refund/net"
+ },
+ {
+  "id": "Q090",
+  "question": "Show gross, refunded and net amounts for medical grants paid this year.",
+  "follow_up_of": null,
+  "intent": "A: medical paid YTD, sums of paid, refunds associated as_of, net"
+ },
+ {
+  "id": "Q091",
+  "question": "And how many did he get last year?",
+  "follow_up_of": "Q001",
+  "intent": "Context Q001 with P001 resolved; A: paid count prior year"
+ },
+ {
+  "id": "Q092",
+  "question": "What about this year only?",
+  "follow_up_of": "Q004",
+  "intent": "Context Q004 (P001 gross paid); A: gross paid sum YTD"
+ },
+ {
+  "id": "Q093",
+  "question": "What was his interval this year?",
+  "follow_up_of": "Q001",
+  "intent": "Context Q001; A: paid gaps YTD for P001"
+ },
+ {
+  "id": "Q094",
+  "question": "And for medical only?",
+  "follow_up_of": "Q093",
+  "intent": "Context Q093; A: P001 medical paid gaps YTD"
+ },
+ {
+  "id": "Q095",
+  "question": "كم منحة استلم Ahmed Al Mansoori حتى الآن؟",
+  "follow_up_of": null,
+  "intent": "P: count paid grants lifetime, answer Arabic"
+ },
+ {
+  "id": "Q096",
+  "question": "من أكثر شخص حصل على مساعدات هذا الشهر؟",
+  "follow_up_of": null,
+  "intent": "A: top paid sum MTD, Arabic answer"
+ },
+ {
+  "id": "Q097",
+  "question": "كم يوماً بين منح Ahmed Al Mansoori هذا العام في المتوسط؟",
+  "follow_up_of": null,
+  "intent": "A: average paid gap YTD, Arabic answer"
+ },
+ {
+  "id": "Q098",
+  "question": "How many grants did Sara Al Hashimi get?",
+  "follow_up_of": null,
+  "intent": "P: identity matches both; ask for reference/clarification, no merged count"
+ },
+ {
+  "id": "Q099",
+  "question": "How many grants has Aisha Al Nuaimi received?",
+  "follow_up_of": null,
+  "intent": "P: verified existing person, zero paid grants, not unknown person"
+ },
+ {
+  "id": "Q100",
+  "question": "How much assistance did we give in January 2030?",
+  "follow_up_of": null,
+  "intent": "A: future period vs as_of; zero recorded paid amount, explicitly future; no forecast"
+ },
+ {
+  "id": "Q101",
+  "question": "How many grants did Saeed get this year?",
+  "follow_up_of": null,
+  "intent": "clarify between P015, P039 and P070"
+ }
+]
