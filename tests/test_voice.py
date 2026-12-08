@@ -108,6 +108,9 @@ def test_ask_endpoint_llm_switch(db, monkeypatch):
                                                            "period": {"mode": "preset", "preset": "all_time"}}))
     r = c.post("/api/ask", json={"session_id": "c", "question": "q", "llm": "cloud"}).json()
     assert r["status"] == "answer" and r["llm"] == "cloud" and r["model"] == "codex-cli"
+    def down(*a, **k):                     # LM Studio not reachable (independent of the dev machine)
+        raise llm.LLMError("llm_error", "connection refused")
+    monkeypatch.setattr(llm, "complete_json", down)
     r = c.post("/api/ask", json={"session_id": "c", "question": "q", "model": "m"}).json()       # default local, no LM Studio
     assert r["llm"] == "local" and r["status"] == "error"
 

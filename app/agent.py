@@ -66,12 +66,12 @@ def _spec_json(spec):
 
 class _Run:
     """Per-question bookkeeping: SQL-call cap, timings, LLM calls."""
-    def __init__(self, thinking):
+    def __init__(self, thinking, sql_used=0):
         self.t0 = time.perf_counter()
         self.reasoning_tokens = 0
         self.escalated = False
         self.llm_ms = self.db_ms = 0
-        self.sql_calls = 0
+        self.sql_calls = sql_used          # an adaptive retry continues the SAME question's budget
         self.repairs = 0
         self.thinking = thinking
         self.effective = None
@@ -569,10 +569,16 @@ def ask(session_id, question, thinking="instant", model=None, complete=None, llm
     if budget != "adaptive":
         return _ask_once(session_id, question, budget, model, complete)
     first = _ask_once(session_id, question, 0, model, complete)
-    if not needs_escalation(first):
-        first.thinking, first.thinking_budget = "adaptive", "adaptive"
+    first.thinking, first.thinking_budget = "adaptive", "adaptive"
+    # The 2-call SQL cap is per QUESTION: the retry only gets what the first try left. Budget spent, or the
+    # retry hits the cap -> keep the first answer.
+    if not needs_escalation(first) or first.sql_calls >= MAX_SQL_CALLS:
         return first
-    second = _ask_once(session_id, question, llm.ADAPTIVE_RETRY_BUDGET, model, complete)
+    second = _ask_once(session_id, question, llm.ADAPTIVE_RETRY_BUDGET, model, complete, sql_used=first.sql_calls)
+    if second.status == "error" and "SQL call cap" in (second.error or {}).get("message", ""):
+        first.sql_calls = second.sql_calls          # report what really ran, including the retry's lookup
+        first.timing_ms = {k: first.timing_ms.get(k, 0) + second.timing_ms.get(k, 0) for k in first.timing_ms}
+        return first
     second.thinking, second.thinking_budget, second.escalated = "adaptive", "adaptive", True
     second.timing_ms = {k: first.timing_ms.get(k, 0) + second.timing_ms.get(k, 0) for k in second.timing_ms}
     second.repairs += first.repairs
@@ -776,11 +782,11 @@ def _literal_gender(question, spec):
     return spec.model_copy(update={"filters": spec.filters.model_copy(update={"gender": named[0]})})
 
 
-def _ask_once(session_id, question, thinking, model, complete):
+def _ask_once(session_id, question, thinking, model, complete, sql_used=0):
     """`model` goes straight to LM Studio; nothing here lists or picks models.
-    The LLM is always local (LM Studio)."""
+    The LLM is always local (LM Studio). `sql_used`: data SQL calls this question already made."""
     complete = complete or llm.complete_json
-    run = _Run(thinking)
+    run = _Run(thinking, sql_used)
     run.model = model
     sess = _session(session_id)
     sess["pending"] = None

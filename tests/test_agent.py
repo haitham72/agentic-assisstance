@@ -248,14 +248,34 @@ def test_adaptive_escalates_only_when_flagged():
     assert r.timing_ms["llm"] == 20
     seen.clear()
     r = agent.ask("s", "q", "adaptive", "m", complete=make(J(person={"name": "Waseem"}, metrics=["paid_count"])))
-    assert seen == [0, 200] and r.escalated                  # a name with 0 matches
+    # a name with 0 matches escalates, but the retry has 1 SQL call left (lookup + query needs 2): first answer kept
+    assert seen == [0, 200] and not r.escalated and r.status == "not_found" and r.sql_calls <= agent.MAX_SQL_CALLS
     seen.clear()
     empty_group = J(metrics=["paid_aed"], group_by="person", period={"mode": "absolute", "start": "2030-01-01", "end": "2030-02-01"})
-    r = agent.ask("s", "q", "adaptive", "m", complete=make(empty_group))
-    assert seen == [0, 200] and r.escalated                  # aggregate with group_by returned zero rows
+    r = agent.ask("s", "q", "adaptive", "m", complete=make(empty_group, empty_group))
+    assert seen == [0, 200] and r.escalated and r.sql_calls == 2   # zero grouped rows: retry used the 2nd (last) call
     seen.clear()
     r = agent.ask("s", "q", "adaptive", "m", complete=make("not json", "not json", good))   # validation fails after the repair call
     assert seen[:2] == [0, 0] and 200 in seen
+
+
+def test_adaptive_retry_shares_the_questions_sql_cap(monkeypatch):
+    """The 2-call cap is per QUESTION: an escalated retry never makes more data queries than the first try left,
+    and the reported sql_calls is the true total (People Assistance hard rule)."""
+    real = []
+    orig = agent._Run.sql
+
+    def counting(self, fn, *a, **k):
+        out = orig(self, fn, *a, **k)
+        real.append(fn.__name__)
+        return out
+    monkeypatch.setattr(agent._Run, "sql", counting)
+    queue = [J(person={"name": "Waseem"}, metrics=["paid_count"]), J(person={"reference": "P001"}, metrics=["paid_count"])]
+
+    def complete(messages, schema, thinking, model):
+        return {"content": queue.pop(0), "ms": 1, "model": model, "thinking_effective": thinking > 0}
+    r = agent.ask("s-cap", "how much did Waseem get", "adaptive", "m", complete=complete)
+    assert len(real) <= agent.MAX_SQL_CALLS and r.sql_calls == len(real)
 
 
 def test_thinking_modes_map_to_one_constant():

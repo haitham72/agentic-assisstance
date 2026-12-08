@@ -180,6 +180,8 @@ WARM = {"models": {}, "done": False}   # model id -> seconds of its warm-up call
 def _warm_everything():
     """Whisper once, then one tiny LLM call per loaded LM Studio model, so the first question is not cold."""
     import time
+    from app import people
+    _safe(people.directory)      # name spelling list: read once here, never inside a question's SQL budget
     _safe(voice.warm_up)
     loaded, _ = llm.loaded_models()
     for m in loaded:
