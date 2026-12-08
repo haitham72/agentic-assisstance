@@ -126,11 +126,16 @@ def sound_key(token):
 
 
 def similar(a, b):
-    """Two name words are the same name: equal, same sound key, or a close spelling (Khadeeja ~ Khadija)."""
+    """Two name words are the same name: equal, same sound key, sound keys of 4+ letters that differ in ONE letter
+    (Roshan "rshn" ~ Rashid "rsht"), or a close spelling (Khadeeja ~ Khadija). Checked on all 109 golden
+    questions: no common word matches a name ("much", "month", "most" stay clear)."""
     a, b = a.lower(), b.lower()
     if a == b:
         return True
-    if len(a) >= 3 and len(b) >= 3 and sound_key(a) == sound_key(b) and len(sound_key(a)) >= 3:
+    ka, kb = sound_key(a), sound_key(b)
+    if len(a) >= 3 and len(b) >= 3 and ka == kb and len(ka) >= 3:
+        return True
+    if len(ka) == len(kb) >= 4 and ka[0] == kb[0] and sum(x != y for x, y in zip(ka, kb)) <= 1:
         return True
     return (len(a) >= 4 and len(b) >= 4 and a[0] == b[0]          # "hind" is not "behind"
             and difflib.SequenceMatcher(None, a, b).ratio() >= 0.8)
@@ -138,14 +143,17 @@ def similar(a, b):
 
 def suggest(name, limit=5, engine=None):
     """References of people whose name sounds like `name` (every word of it), best first. Used only when the
-    exact lookup found nobody, to ask "did you mean ...?" instead of a dead end."""
+    exact lookup found nobody, to ask "did you mean ...?" instead of a dead end. The FIRST name weighs most:
+    "Roshan" offers every Rashid (Rashid Al Ketbi, Rashid Al Muhairi...) before any family-name match."""
     words = [w for w in name.lower().split() if w not in NAME_STOP and len(w) > 1]
     if not words:
         return []
     scored = []
     for ref, en, ar in directory(engine):
+        firsts = {n.split()[0].lower() for n in (en, ar) if n}
         own = [w for w in f"{en} {ar}".lower().split() if w not in NAME_STOP]
-        best = [max((difflib.SequenceMatcher(None, w, o).ratio() for o in own if similar(w, o)), default=0) for w in words]
+        best = [max(((2 if o in firsts else 1) * difflib.SequenceMatcher(None, w, o).ratio() for o in own
+                     if similar(w, o)), default=0) for w in words]
         if all(best):
             scored.append((-sum(best), ref))
     return [ref for _, ref in sorted(scored)[:limit]]

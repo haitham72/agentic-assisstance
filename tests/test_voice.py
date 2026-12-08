@@ -287,3 +287,11 @@ def test_short_word_repeats_are_speech_not_loops():
     assert voice._collapse_repeats("very very very good") == "very very very good"
     assert voice._collapse_repeats("no no no") == "no no no"
     assert voice._collapse_repeats("show " * 6 + "grants") == "show grants"
+
+
+def test_stt_prompt_has_first_names_in_the_clip_script(db):
+    voice._first_names = None
+    en, ar = voice.stt_prompt("en"), voice.stt_prompt("ar")
+    assert "Rashid" in en and "grants" in en and not voice._ARABIC.search(en)
+    assert "راشد" in ar and "منحة" in ar and not voice._LATIN.search(ar)
+    assert "Rashid" in voice.stt_prompt("auto") and "راشد" in voice.stt_prompt("auto")

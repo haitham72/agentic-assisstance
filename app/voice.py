@@ -68,14 +68,40 @@ def _detect(path, hint=None):
     return hint
 
 
+_first_names = None
+
+
+def first_names(lang):
+    """Unique beneficiary FIRST names in one script (38 EN ~113 Whisper tokens, 37 AR ~148). Whisper reads only the
+    last ~224 prompt tokens, so full names (424/486 tokens) would be cut; the lookup matches family names anyway."""
+    global _first_names
+    if _first_names is None:
+        try:
+            from app import people
+            d = people.directory()
+            _first_names = {"en": sorted({en.split()[0] for _, en, _ in d if en}),
+                            "ar": sorted({ar.split()[0] for _, _, ar in d if ar})}
+        except Exception:
+            _first_names = {"en": [], "ar": []}
+    return _first_names.get(lang, [])
+
+
+def stt_prompt(lang):
+    """Hint text for Whisper/OpenAI: domain words + beneficiary first names, same script as the clip
+    ("auto" = both scripts) so a Gulf "Rashed" is written Rashed, not Roshan."""
+    langs = ("en", "ar") if lang not in ("en", "ar") else (lang,)
+    words = [w for w in DOMAIN_WORDS if lang not in ("en", "ar") or bool(_ARABIC.search(w)) == (lang == "ar")]
+    names = [n for code in langs for n in first_names(code)]
+    return ", ".join(words + names)
+
+
 def _transcribe(path, hint=None):
     """Detect once, then LOCK that language for the whole clip (no en->ur->ar->zh drift inside a sentence)."""
     import mlx_whisper
     with _lock:                       # one transcription at a time on the GPU
         language = _detect(path, hint)
-        words = [w for w in DOMAIN_WORDS if bool(_ARABIC.search(w)) == (language == "ar")]   # same-script hints only
         out = mlx_whisper.transcribe(path, path_or_hf_repo=STT_MODEL, language=language, temperature=STT_TEMPERATURE,
-                                     initial_prompt=" ".join(words),
+                                     initial_prompt=stt_prompt(language),
                                      condition_on_previous_text=False)   # no feeding its own output back: no loops
     out["language"] = language
     return out
@@ -217,7 +243,7 @@ def _openai_transcribe(wav_path, limit=OPENAI_STT_LIMIT_S, *, lang="auto"):
         resp = (_http or httpx.Client()).post(
             OPENAI_STT_URL, timeout=limit, headers={"Authorization": f"Bearer {settings.get('OPENAI_API_KEY')}"},
             data={"model": settings.get("OPENAI_STT_MODEL", "gpt-4o-mini-transcribe"), "response_format": "json",
-                  "prompt": " ".join(w for w in DOMAIN_WORDS if lang not in ("en", "ar") or bool(_ARABIC.search(w)) == (lang == "ar")),
+                  "prompt": stt_prompt(lang),
                   **({"language": lang} if lang in ("en", "ar") else {})},
             files={"file": ("speech.wav", f, "audio/wav")})
     resp.raise_for_status()

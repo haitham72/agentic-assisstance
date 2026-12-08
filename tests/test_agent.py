@@ -522,3 +522,15 @@ def test_follow_up_context_person_in_people_key_is_kept():
                  period={"mode": "preset", "preset": "this_year"}, group_by="person"))
     r = agent.ask("s", "What was his interval this year?", False, "fake-model", complete=f)
     assert r.status == "answer" and r.steps["person"]["person_reference"] == "P001" and len(r.steps["rows"]) == 1
+
+
+def test_did_you_mean_weights_first_name_and_tolerates_one_sound():
+    from app import people
+    names = {r: en for r, en, _ in people.directory()}
+    assert [names[r] for r in people.suggest("Roshan")] == ["Rashid Al Ketbi", "Rashid Al Muhairi", "Rashid Al Muhairi"]
+    assert names[people.suggest("Khaled")[0]] == "Khalid Al Suwaidi"          # first-name match ranks first
+    for word in ("much", "month", "most", "amount", "over", "from"):          # common words never sound like a name
+        assert not any(people.similar(word, w) for _, en, ar in people.directory() for w in f"{en} {ar}".lower().split())
+    f = canned(J(person={"name": "Roshan"}, metrics=["paid_count"]))
+    r = agent.ask("s", "how many grants did we give roshan", False, "fake-model", complete=f)
+    assert r.status == "clarify" and {c["name_en"] for c in r.candidates} == {"Rashid Al Ketbi", "Rashid Al Muhairi"}
