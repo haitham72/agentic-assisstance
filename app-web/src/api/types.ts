@@ -1,6 +1,7 @@
 export type Role = 'staff' | 'approver';
 export type Language = 'en' | 'ar';
 export type ServiceMode = 'local' | 'cloud';
+export type SttProvider = 'google' | 'openai';
 export type Thinking = 'instant' | 'medium' | 'high';
 export type ProfileRange = 'all' | '7d' | '30d' | '90d';
 export type Category = 'cash' | 'office' | 'medical';
@@ -165,6 +166,7 @@ export interface EvidenceRecord {
   reference: string;
   person_reference?: string;
   name_en?: string;
+  name_ar?: string;
   created: string;
   category: Category;
   subcategory: string;
@@ -202,6 +204,7 @@ export type AnswerBlock = KpiBlock | BarBlock | DonutBlock | LineBlock | Timelin
 export interface AskSteps {
   query_spec: Record<string, Json> | null;
   person: ({ person_reference: string; name_en: string } & Record<string, Json>) | null;
+  people?: { person_reference: string; name_en: string }[];
   resolved_period: { label: string; start: string | null; end_exclusive: string } | null;
   sql: string | null;
   params: Record<string, Scalar> | null;
@@ -212,7 +215,7 @@ export interface AskSteps {
 }
 
 export interface AskResult {
-  status: 'answer' | 'clarify' | 'not_found' | 'unsupported' | 'error';
+  status: 'answer' | 'clarify' | 'not_found' | 'unsupported' | 'chat' | 'error';
   answer: string;
   spoken_summary?: string;
   candidates: Candidate[];

@@ -93,7 +93,8 @@ def test_request_detail(client, db):
                         "paid_aed", "is_partial", "created_by", "decided_by", "decided_date", "paid_date",
                         "payment_voucher", "attachments", "precheck"} == set(j)
     assert j["is_partial"] is True and j["requested_aed"] == 8000 and j["approved_aed"] == 6000 == j["paid_aed"]
-    assert j["subcategory_label"] == "Small Business Supplies" and j["attachments"] == [] and j["precheck"] is None
+    assert j["subcategory_label"] == "Small Business Supplies" and j["precheck"] is None
+    assert 2 <= len(j["attachments"]) <= 3 and all(a["url"].startswith("/files/tiles/g05_r2") for a in j["attachments"])
     assert re.fullmatch(r"PV/\d{6}/\d{3}", j["payment_voucher"]) and j["paid_date"] == "2026-06-15"
     assert client.get("/api/requests/nope").status_code == 404
 

@@ -214,7 +214,8 @@ def health():
     cloud = llm.cloud_available()
     return {"ok": bool(loaded) or cloud, "llm_local_loaded": loaded,
             "llm_cloud": {"model": llm.cloud_model(), "ok": cloud},
-            "stt": {"local": voice.is_ready(), "cloud": voice.cloud_stt_configured()},
+            "stt": {"local": voice.is_ready(), "cloud": voice.cloud_stt_configured(),
+                    "openai": voice.openai_stt_configured()},
             "tts": {"local": tts.local_ready(), "cloud": tts.cloud_configured()},
             "warm": bool(WARM["done"] and voice.is_ready() and all(v is not None for v in WARM["models"].values()))}
 
@@ -230,16 +231,19 @@ def tts_endpoint(body: TtsBody):
     audio = tts.synthesize(body.text, body.lang, body.audio_mode)
     if audio is None:
         return Response(status_code=204)
-    return Response(content=audio, media_type="audio/mpeg")
+    engine = "google" if body.audio_mode == "cloud" else ("kokoro" if body.lang == "en" else "say")
+    return Response(content=audio, media_type="audio/mpeg", headers={"X-TTS-Engine": engine})
 
 
 @app.post("/api/voice")
 async def voice_endpoint(audio: UploadFile = File(...), audio_mode: str = Form("local"),
-                         lang: Literal["en", "ar", "auto"] = Form("auto")):
+                         lang: Literal["en", "ar", "auto"] = Form("auto"),
+                         stt_provider: Literal["google", "openai"] = Form("google")):
     import os
     data = await audio.read()
     try:
-        return voice.transcribe_bytes(data, os.path.splitext(audio.filename or "")[1], audio_mode, lang=lang)
+        return voice.transcribe_bytes(data, os.path.splitext(audio.filename or "")[1], audio_mode, lang=lang,
+                                      provider=stt_provider)
     except voice.VoiceError as e:
         return JSONResponse(status_code=504 if e.timeout else 422,
                             content={"status": "error", "stage": "stt", "message": str(e)})

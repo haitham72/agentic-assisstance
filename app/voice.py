@@ -10,7 +10,11 @@ import tempfile
 import threading
 import time
 
-STT_MODEL = os.environ.get("STT_MODEL", "mlx-community/whisper-large-v3-turbo")
+from app import settings  # noqa: E402
+
+# Env var, then .env.hav / .env. Alternatives: mlx-community/whisper-large-v3-mlx (full large-v3: better with
+# accents and Arabic, ~2x slower), mlx-community/whisper-small-mlx (fast, weaker).
+STT_MODEL = settings.get("STT_MODEL", "mlx-community/whisper-large-v3-turbo")
 ALLOWED_SUFFIXES = {".webm", ".m4a", ".wav", ".mp3", ".mp4", ".ogg", ".aac"}
 MAX_BYTES = 25 * 1024 * 1024
 _lock = threading.Lock()
@@ -23,10 +27,17 @@ class VoiceError(Exception):
         self.timeout = timeout
 
 
+# Leading/trailing silence is what makes Whisper invent text (tap-to-stop records the pause before the tap).
+# Trim both ends; pauses between words stay.
+TRIM = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,"
+        "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,areverse")
+MIN_SPEECH_BYTES = 16000 * 2 * 0.25        # < 0.25 s of audio left after trimming = no speech
+
+
 def _to_wav(src, dst):
-    """Any browser format -> 16 kHz mono wav (ffmpeg)."""
+    """Any browser format -> 16 kHz mono wav (ffmpeg), silence trimmed at both ends."""
     try:
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-ac", "1", "-ar", "16000", dst],
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", TRIM, "-ac", "1", "-ar", "16000", dst],
                            capture_output=True, text=True, timeout=60)
     except FileNotFoundError:
         raise VoiceError("ffmpeg is not installed")
@@ -37,17 +48,64 @@ def _to_wav(src, dst):
 STT_LIMIT_S = 5.0
 
 
-def _transcribe(path):
+STT_TEMPERATURE = 0.1          # one fixed temperature: no fallback to 0.2..1.0 (high temperature = random scripts)
+DETECT_SURE = 0.8              # below this, a short/accented clip's guess yields to the app's language
+
+
+def _detect(path, hint=None):
+    """Pick the clip's language ONCE, English or Arabic only. Whisper's own guess wins when it is sure;
+    when it is not (e.g. a lone "hi"), the app's language (hint "en"/"ar") decides."""
+    import mlx.core as mx
+    from mlx_whisper.audio import N_FRAMES, N_SAMPLES, log_mel_spectrogram, pad_or_trim
+    from mlx_whisper.transcribe import ModelHolder
+    model = ModelHolder.get_model(STT_MODEL, mx.float16)            # the same cached model transcribe() uses
+    mel = log_mel_spectrogram(path, n_mels=model.dims.n_mels, padding=N_SAMPLES)
+    _, probs = model.detect_language(pad_or_trim(mel, N_FRAMES, axis=-2).astype(mx.float16))
+    en, ar = probs.get("en", 0.0), probs.get("ar", 0.0)
+    best = "en" if en >= ar else "ar"
+    if max(en, ar) >= DETECT_SURE or hint not in ("en", "ar"):
+        return best
+    return hint
+
+
+def _transcribe(path, hint=None):
+    """Detect once, then LOCK that language for the whole clip (no en->ur->ar->zh drift inside a sentence)."""
     import mlx_whisper
     with _lock:                       # one transcription at a time on the GPU
-        return mlx_whisper.transcribe(path, path_or_hf_repo=STT_MODEL, initial_prompt=" ".join(DOMAIN_WORDS))
+        language = _detect(path, hint)
+        words = [w for w in DOMAIN_WORDS if bool(_ARABIC.search(w)) == (language == "ar")]   # same-script hints only
+        out = mlx_whisper.transcribe(path, path_or_hf_repo=STT_MODEL, language=language, temperature=STT_TEMPERATURE,
+                                     initial_prompt=" ".join(words),
+                                     condition_on_previous_text=False)   # no feeding its own output back: no loops
+    out["language"] = language
+    return out
 
 
-def _transcribe_limited(path, limit=None):
+def _collapse_repeats(text, max_n=8):
+    """A phrase of 2-8 words repeated 3+ times, or one word 5+ times, in a row (Whisper's loop) is kept once."""
+    words = text.split()
+    for n in range(1, max_n + 1):
+        out, i = [], 0
+        while i < len(words):
+            chunk = words[i:i + n]
+            reps = 1
+            while words[i + reps * n:i + (reps + 1) * n] == chunk:
+                reps += 1
+            if reps >= (3 if n > 1 else 5) and len(chunk) == n:     # "no no no" / "very very very" is speech
+                out += chunk
+                i += reps * n
+            else:
+                out.append(words[i])
+                i += 1
+        words = out
+    return " ".join(words)
+
+
+def _transcribe_limited(path, limit=None, hint=None):
     """Run the transcription with a hard time limit (default 5 s); never hangs the request."""
     import concurrent.futures
     ex = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-    fut = ex.submit(_transcribe, path)
+    fut = ex.submit(_transcribe, path, hint) if hint in ("en", "ar") else ex.submit(_transcribe, path)
     try:
         return fut.result(timeout=limit or STT_LIMIT_S)
     except concurrent.futures.TimeoutError:
@@ -139,9 +197,40 @@ def cloud_stt_configured():
     return settings.has("GOOGLE_STT_API_KEY")
 
 
-def transcribe_bytes(data: bytes, suffix: str, audio_mode: str = "local", *, lang: str = "auto"):
-    """Return {"text", "lang", "ms", "engine"}; lang is "en" or "ar". audio_mode "cloud" uses Google Speech-to-Text and falls
-    back to local whisper on any error or a 5 s timeout."""
+OPENAI_STT_URL = "https://api.openai.com/v1/audio/transcriptions"
+OPENAI_STT_LIMIT_S = 5.0
+
+
+def openai_stt_configured():
+    from app import settings
+    return settings.has("OPENAI_API_KEY")
+
+
+def _openai_transcribe(wav_path, limit=OPENAI_STT_LIMIT_S, *, lang="auto"):
+    """One OpenAI transcription request (speech-to-text ONLY; the LLM never uses OpenAI). lang "en"/"ar" locks the
+    language (same-script hints); "auto" lets the model detect it. The language is read from the returned script."""
+    import httpx
+    from app import settings
+    if not openai_stt_configured():
+        raise VoiceError("OpenAI STT is not configured")
+    with open(wav_path, "rb") as f:
+        resp = (_http or httpx.Client()).post(
+            OPENAI_STT_URL, timeout=limit, headers={"Authorization": f"Bearer {settings.get('OPENAI_API_KEY')}"},
+            data={"model": settings.get("OPENAI_STT_MODEL", "gpt-4o-mini-transcribe"), "response_format": "json",
+                  "prompt": " ".join(w for w in DOMAIN_WORDS if lang not in ("en", "ar") or bool(_ARABIC.search(w)) == (lang == "ar")),
+                  **({"language": lang} if lang in ("en", "ar") else {})},
+            files={"file": ("speech.wav", f, "audio/wav")})
+    resp.raise_for_status()
+    text = (resp.json().get("text") or "").strip()
+    if not text:
+        raise VoiceError("no speech recognised")
+    return {"text": text, "language": "ar" if _ARABIC.search(text) else "en"}
+
+
+def transcribe_bytes(data: bytes, suffix: str, audio_mode: str = "local", *, lang: str = "auto", provider: str = "google"):
+    """Return {"text", "lang", "ms", "engine"}; lang is "en" or "ar". audio_mode "cloud" uses the chosen provider
+    (provider "google" = Google Speech-to-Text, "openai" = OpenAI transcription) and falls back to local whisper
+    on any error or a 5 s timeout."""
     suffix = suffix.lower() if suffix.lower() in ALLOWED_SUFFIXES else ".webm"
     if not data:
         raise VoiceError("empty audio")
@@ -153,15 +242,21 @@ def transcribe_bytes(data: bytes, suffix: str, audio_mode: str = "local", *, lan
         with open(src, "wb") as f:
             f.write(data)
         _to_wav(src, wav)
+        if os.path.exists(wav) and os.path.getsize(wav) - 44 < MIN_SPEECH_BYTES:    # only silence was recorded
+            return {"text": "", "lang": lang if lang in ("en", "ar") else "en",
+                    "ms": round((time.perf_counter() - t) * 1000), "engine": "whisper"}
         engine, result = "whisper", None
         if audio_mode == "cloud":
             try:
-                result, engine = _google_transcribe(wav, lang=lang), "google"
+                if provider == "openai":
+                    result, engine = _openai_transcribe(wav, lang=lang), "openai"
+                else:
+                    result, engine = _google_transcribe(wav, lang=lang), "google"
             except Exception:
                 result = None                       # fall back to local whisper below
         if result is None:
-            result = _transcribe_limited(wav)
-    text = result["text"].strip()
+            result = _transcribe_limited(wav, hint=lang)        # the app language only breaks a tie
+    text = _collapse_repeats(result["text"].strip())
     lang = result.get("language", "en")
     if lang not in ("en", "ar"):      # the app speaks English and Arabic only
         lang = "ar" if re.search(r"[؀-ۿ]", text) else "en"

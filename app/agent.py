@@ -1,4 +1,5 @@
 """question -> QuerySpec (one LLM call, at most one repair) -> person -> SQL -> template answer."""
+import difflib
 import json
 import re
 import sys
@@ -12,7 +13,7 @@ from app import blocks, compiler, dates, llm, people, suggestions
 from app.db import AS_OF
 from app.metrics import LABELS, METRICS, unit
 from app.prompt import render_prompt, user_message
-from app.schema import QuerySpec
+from app.schema import PersonRef, QuerySpec
 
 MAX_SQL_CALLS = 2
 TOP_SHOWN = 10
@@ -21,7 +22,7 @@ SESSIONS: dict = {}   # session_id -> {"context": {...}|None, "pending": {...}|N
 
 
 class AskResult(BaseModel):
-    status: str                      # answer | clarify | not_found | unsupported | error
+    status: str                      # answer | clarify | not_found | unsupported | chat | error
     answer: str = ""
     candidates: list = []
     steps: dict = {}
@@ -136,7 +137,8 @@ def _when_clause(spec, label_full, metrics):
 
 def _filter_summary(spec):
     f = spec.filters
-    parts = [getattr(f, k) for k in ("gender", "nationality", "category", "subcategory", "status") if getattr(f, k)]
+    parts = [" + ".join(v) if isinstance(v, list) else v
+             for v in (getattr(f, k) for k in ("gender", "nationality", "category", "subcategory", "status")) if v]
     parts += list(f.tags)
     return ", ".join(p.replace("_", " ") for p in parts)
 
@@ -390,11 +392,51 @@ def _json_safe(params):
 
 
 # ---------- core ----------
+# A follow-up points back: a pronoun, a follow-up opener, or the previous person's name/reference.
+_BACK_EN = re.compile(r"\b(he|she|him|her|his|hers|they|them|their|theirs|same|also|too|again|instead)\b"
+                      r"|^\W*(and|what about|how about|then|only|but|what if)\b", re.I)
+_BACK_AR = re.compile(r"(^|\s)(هو|هي|له|لها|لهم|نفس|أيضا|أيضاً)(\s|[؟?.!،]|$)|ماذا عن|^\W*و"
+                      r"|[\u0621-\u064a]{2,}(ه|ها|هم)(\s|[؟?.!،]|$)")
+
+
+def is_follow_up(question, context):
+    """Does this question build on the previous turn? Only then does the LLM see the Context line, so a
+    fresh question ("how many divorced women") can never inherit the previous person, filters or period."""
+    if not context:
+        return False
+    if _BACK_EN.search(question) or _BACK_AR.search(question):
+        return True
+    q = question.lower()
+    ref = (context.get("person_reference") or "").lower()
+    if ref and re.search(rf"\b{re.escape(ref)}\b", q):
+        return True
+    names = f"{context.get('name_en') or ''}".lower().split()
+    return any(t in q for t in names if len(t) > 2 and t not in _STOP)
+
+
+# Greetings / thanks / "test" are not questions: answer them directly (no LLM, no SQL). A message counts as
+# small talk only when EVERY word is one of these, so "hi, how many grants..." still goes to the model.
+_SMALL_TALK = set("""hi hello hey hiya yo hallo greetings good morning afternoon evening day there thanks thank you
+thx ty ok okay cool great nice test testing bye goodbye cheers please assistant salam salaam marhaba
+مرحبا مرحباً اهلا أهلا أهلاً هلا السلام عليكم وعليكم صباح مساء الخير النور شكرا شكراً تسلم مشكور يعطيك العافية
+تمام ممتاز مع سلامة السلامة""".split())
+CHAT_EN = ("Hi! Ask me about assistance records, for example: \"How many grants did Ahmed Al Mansoori get this year?\", "
+           "\"Who received the most in 2025?\" or \"Break down paid totals by category\".")
+CHAT_AR = ("مرحباً! اسألني عن سجلات المساعدات، مثلاً: \"كم منحة حصل عليها أحمد المنصوري هذا العام؟\" "
+           "أو \"من استلم أكثر مبلغ في ٢٠٢٥؟\"")
+
+
+def small_talk(question):
+    words = re.findall(r"[\w\u0600-\u06ff]+", question.lower())
+    return bool(words) and len(words) <= 6 and all(w in _SMALL_TALK for w in words)
+
+
 def _get_spec(run, session_ctx, question, complete):
     """LLM call + at most one repair. Returns (spec, None) or (None, error_result)."""
     messages = [{"role": "system", "content": render_prompt()},
-                {"role": "user", "content": user_message(question, session_ctx)}]
+                {"role": "user", "content": user_message(question, session_ctx if is_follow_up(question, session_ctx) else None)}]
     schema = QuerySpec.model_json_schema()
+    schema["required"] = list(dict.fromkeys(schema.get("required", []) + ["people"]))   # small models skip optional keys
     for attempt in (0, 1):
         try:
             out = complete(messages, schema, run.thinking, run.model)
@@ -405,7 +447,12 @@ def _get_spec(run, session_ctx, question, complete):
         run.effective = out.get("thinking_effective")
         run.model = out.get("model") or run.model
         try:
-            return QuerySpec.model_validate_json(out["content"]), None
+            spec = QuerySpec.model_validate_json(out["content"])
+            raw = json.loads(out["content"])
+            # The person came from the REQUIRED people key (null person): that is where small models put
+            # invented names. An explicit person field is trusted.
+            run.person_from_people = isinstance(raw, dict) and raw.get("person") is None and bool(raw.get("people"))
+            return spec, None
         except (ValidationError, ValueError) as e:
             msg = str(e)[:600]
             if attempt == 1:
@@ -416,8 +463,29 @@ def _get_spec(run, session_ctx, question, complete):
                           "Return the corrected QuerySpec JSON only."}]
 
 
+def _group(rows):
+    """Several resolved people shown as one subject: 'Ahmed Al Mansoori and Fatima Al Zaabi (P001, P002)'."""
+    def join(names, ar=False):
+        return (" و".join(names) if ar else ", ".join(names[:-1]) + " and " + names[-1])
+    return {"person_id": [r["person_id"] for r in rows], "person_reference": ", ".join(r["person_reference"] for r in rows),
+            "names": [r["name_en"] for r in rows],
+            "name_en": join([r["name_en"] for r in rows]), "name_ar": join([r["name_ar"] or r["name_en"] for r in rows], True)}
+
+
+def _named_people_rows(spec, group, res):
+    """Grouped by person over named people: someone with no matching records still gets a row
+    (0 for counts and sums, n/a otherwise), listed after the others. No extra SQL."""
+    if not (spec.people and group and spec.group_by == "person") or spec.compare_to or spec.show_share or spec.having:
+        return res
+    shown = {r[0] for r in res.rows}
+    zero = [0 if METRICS[m].kind in ("count", "sum") else None for m in spec.metrics]
+    extra = [[ref, name, *zero] for ref, name in zip(group["person_reference"].split(", "), group["names"])
+             if ref not in shown]
+    return res._replace(rows=list(res.rows) + extra) if extra else res
+
+
 def _execute(run, spec, person_row, steps, *, spoken_ar=False):
-    """Run the compiled query for a resolved person (or none) and build the final result."""
+    """Run the compiled query for a resolved person, a _group of people, or none; build the final result."""
     start, end, label = dates.resolve(spec.period, AS_OF_DATE)
     steps["resolved_period"] = {"label": label.split(" (")[0],
                                 "start": start.isoformat() if start else None,
@@ -426,9 +494,10 @@ def _execute(run, spec, person_row, steps, *, spoken_ar=False):
         res = run.sql(compiler.run, spec, person_row["person_id"] if person_row else None, AS_OF_DATE)
     except Exception as e:
         return run.error("db", f"{type(e).__name__}: {e}", steps)
+    res = _named_people_rows(spec, person_row, res)
     steps.update(sql=res.sql_text, params=_json_safe(res.params), columns=res.columns,
                  rows=res.rows, row_count=len(res.rows), truncated=res.truncated)
-    person = steps["person"]
+    person = steps["person"] or (_person_step(person_row) if person_row else None)
     try:                                    # proof: deterministic evidence + block, no LLM, outside the cap
         pid = person_row["person_id"] if person_row else None
         t = time.perf_counter()
@@ -444,6 +513,8 @@ def _execute(run, spec, person_row, steps, *, spoken_ar=False):
 
 
 def _remember(sid, spec, person_row):
+    if person_row and isinstance(person_row["person_id"], list):   # a group lives in query_spec.people
+        person_row = None
     _session(sid)["context"] = {"person_reference": person_row["person_reference"] if person_row else None,
                                 "name_en": person_row["name_en"] if person_row else None,
                                 "query_spec": _spec_json(spec)}
@@ -512,6 +583,136 @@ def _ask_cloud(session_id, question, thinking, local_model, complete):
     return second
 
 
+# Only words that say who is COUNTED. Relationship words (husband, wife, mother, son...) describe someone
+# else ("widows who lost their husbands") and must never force a gender.
+_AW = r"(?<![\u0600-\u06ff])(?:و|ل|ب)?(?:ال)?(?:{})(?![\u0600-\u06ff])"   # an Arabic whole word (+ و/ال prefixes)
+_GENDER_WORDS = {
+    "male": re.compile(r"\b(male|males|man|men|widowers?)\b|" + _AW.format("ذكور|رجال|رجل"), re.I),
+    "female": re.compile(r"\b(female|females|woman|women|ladies)\b|" + _AW.format("إناث|نساء|سيدات|امرأة|سيدة"), re.I),
+}
+# "male children" / "أبناء ذكور" describe dependants, not who is counted: removed before the gender check.
+_GENDER_MODIFIER = re.compile(r"\b(male|female)\s+(children|kids|sons|daughters|dependants|dependents|students|relatives)\b"
+                              r"|(أبناء|أطفال|أولاد|بنات|أقارب)\s+(ذكور|إناث)", re.I)
+
+
+_STOP = {"al", "bin", "bint", "abu", "el"}
+# Words no beneficiary name contains: a "name" made of them is the model filling the required people key.
+_NOT_NAME = {"who", "whom", "whose", "what", "which", "when", "where", "how", "much", "many", "most", "least", "the", "a",
+             "an", "of", "for", "in", "on", "to", "and", "or", "vs", "did", "does", "do", "get", "got", "give", "gave",
+             "given", "receive", "received", "benefited", "paid", "top", "all", "everyone", "people", "person",
+             "beneficiary", "beneficiaries", "we", "us", "our", "this", "that", "month", "year", "total", "sheikh",
+             "office", "organisation", "organization"}
+
+
+_COMMON = {"their", "there", "them", "they", "these", "those", "then", "than", "the", "العام", "الشهر", "هذا", "هذه"}
+_name_words = None
+
+
+def _question_names(question):
+    """Words of the question that are (or sound like) a beneficiary's name, plus P-references / Emirates IDs.
+    Empty = the question names nobody, so any person the model added is invented."""
+    global _name_words
+    if _name_words is None:
+        _name_words = {w for _, en, ar in people.directory() for w in f"{en} {ar}".lower().split()
+                       if w not in people.NAME_STOP and len(w) > 2}
+    q = question.lower()
+    found = re.findall(r"\bp\d{3}\b|784-\d{4}-\d{7}-\d", q)
+    for w in re.findall(r"[a-z0-9]+|[\u0600-\u06ff]+", q):
+        if len(w) > 2 and w not in _COMMON and w not in _NOT_NAME and any(people.similar(w, n) for n in _name_words):
+            found.append(w)
+    return found
+
+
+def _grounded(p, question):
+    """Is this people entry actually in the question? (Small models copy names from the examples.)"""
+    q = question.lower()
+    if hasattr(p, "reference"):
+        return re.search(rf"\b{re.escape(p.reference.lower())}\b", q) is not None
+    if hasattr(p, "emirates_id"):
+        return p.emirates_id in question
+    if any(t in _NOT_NAME for t in p.name.lower().split()):
+        return False
+    # Whole words or sound-alikes (Roshet ~ Rashed); never a substring (Ali in "qualify").
+    words = set(re.findall(r"[a-z0-9]+|[\u0600-\u06ff]+", q))
+    tokens = [t for t in p.name.lower().split() if len(t) > 2 and t not in people.NAME_STOP]
+    if any(people.similar(t, w) for t in tokens for w in words):
+        return True
+    if _ARABIC_RE.search(question) and not _ARABIC_RE.search(p.name):
+        # Arabic question, English name (the model transliterated): look for that person's Arabic name instead.
+        try:
+            ar = {w for _, en, a in people.directory() if any(t in en.lower().split() for t in tokens)
+                  for w in a.split() if len(w) > 2 and w not in people.NAME_STOP}
+        except Exception:
+            return True                     # cannot check: let the lookup decide
+        return bool(ar & words)
+    return False
+
+
+_ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
+_COMBINED = re.compile(r"\b(together|combined|altogether|in total|total of|sum of)\b|معا|معاً|مجموع|إجمالي|بالمجموع", re.I)
+_BREAKDOWN = re.compile(r"\b(by|per|each)\s+(category|categories|subcategory|type|month|year|quarter|status|tag)\b|حسب|لكل", re.I)
+_PRONOUN = re.compile(r"\b(he|him|his|she|her|hers|they|them|their)\b|(^|\s)(هو|هي|له|لها)(\s|[؟?.!،]|$)", re.I)
+
+
+def _from_context(p, context):
+    """Is this entry the previous turn's person (or one of its people)? A follow-up may name them only as "his"."""
+    if not context:
+        return False
+    refs = {(context.get("person_reference") or "").upper()} | {
+        (e.get("reference") or "").upper() for e in (context.get("query_spec") or {}).get("people") or []}
+    names = [context.get("name_en") or ""] + [e.get("name") or "" for e in (context.get("query_spec") or {}).get("people") or []]
+    if hasattr(p, "reference"):
+        return p.reference.upper() in refs
+    if hasattr(p, "name"):
+        return any(n and set(p.name.lower().split()) <= set(n.lower().split()) for n in names)
+    return False
+
+
+def _ground_people(question, spec, follow_up=False, from_people=True, context=None):
+    """Drop people the model invented: a name is dropped only when the question names NOBODY (no word that is or
+    sounds like a beneficiary's name). When the question does name someone, the model's spelling is kept even if
+    it differs (it may correct a misheard "Roshet" to "Rashed"): the lookup then answers, asks "did you mean",
+    or says not found. Never a silent "everyone" for a named person.
+    Several entries: those that match the question win. spec.person from the follow-up context stays, unless the
+    question names someone new and never refers back to it ("what about Fatima?" replaces the previous person).
+    Result: one person left = an ordinary person question; two or more = people."""
+    try:
+        names = _question_names(question)
+    except Exception:
+        return spec                          # cannot read the name list: change nothing
+    if not spec.people:
+        if (spec.person is not None and from_people and not follow_up and not names
+                and not _grounded(spec.person, question)):
+            return spec.model_copy(update={"person": None})      # the question names nobody
+        return spec
+    keep = [p for p in spec.people if _grounded(p, question) or (follow_up and _from_context(p, context))]
+    if not keep and names and spec.person is None:
+        keep = [p for p in spec.people if not hasattr(p, "name") or not any(t in _NOT_NAME for t in p.name.lower().split())]
+    person = spec.person
+    if person is not None and keep and not _grounded(person, question) and not _PRONOUN.search(question):
+        person = None
+    named = ([person] if person is not None else []) + [p for p in keep if p != person]
+    d = spec.model_dump(mode="json")
+    d["person"] = named[0].model_dump(mode="json") if len(named) == 1 else None
+    d["people"] = [p.model_dump(mode="json") for p in named[:5]] if len(named) > 1 else []
+    if len(named) > 1 and d["mode"] == "aggregate" and not d.get("compare_to"):
+        if d["group_by"] == "none" and not _COMBINED.search(question) and not _BREAKDOWN.search(question):
+            d["group_by"] = "person"        # several named people: one row each, unless combined or another breakdown
+        elif d["group_by"] == "person" and _COMBINED.search(question):
+            d["group_by"] = "none"          # "combined / together": one figure for the group
+    return QuerySpec.model_validate(d)
+
+
+def _literal_gender(question, spec):
+    """An explicit gender word in the question wins over the model's guess (small models flip
+    e.g. "male widows" to female). Only when exactly one gender is named; otherwise keep the spec."""
+    q = _GENDER_MODIFIER.sub(" ", question)
+    named = [g for g, rx in _GENDER_WORDS.items() if rx.search(q)]
+    if len(named) != 1 or spec.filters.gender == named[0]:
+        return spec
+    return spec.model_copy(update={"filters": spec.filters.model_copy(update={"gender": named[0]})})
+
+
 def _ask_once(session_id, question, thinking, model, complete):
     """`model` goes straight to LM Studio; nothing here lists or picks models.
     The LLM is always local (LM Studio)."""
@@ -522,14 +723,27 @@ def _ask_once(session_id, question, thinking, model, complete):
     sess["pending"] = None
     if not model:
         return run.error("llm", "model is required")
+    if small_talk(question):
+        ar = bool(re.search(r"[\u0621-\u064a]", question))
+        run.spoken_summary = "مرحباً، كيف أساعدك في سجلات المساعدات؟" if ar else "Hi! What would you like to know about the assistance records?"
+        return run.result("chat", CHAT_AR if ar else CHAT_EN)
     spec, err = _get_spec(run, sess["context"], question, complete)
     if err:
         return err
+    spec = _literal_gender(question, spec)
+    try:
+        follow_up = is_follow_up(question, sess["context"])
+        spec = _ground_people(question, spec, follow_up, getattr(run, "person_from_people", False),
+                              sess["context"] if follow_up else None)
+    except ValidationError as e:
+        return run.error("validate", str(e)[:600])
     steps = _steps(query_spec=_spec_json(spec))
     if spec.mode == "unsupported":      # honest "can't answer yet": no person lookup, no SQL
         return run.result("unsupported", f"I can't answer that yet: {spec.reason}", steps=steps)
     spoken_ar = bool(re.search(r"[\u0621-\u064a]", question))
     person_row = None
+    if spec.people:
+        return _resolve_people(run, sess, spec, model, thinking, spoken_ar, steps, session_id)
     if spec.person is not None:
         try:
             found = run.sql(people.find_people, spec.person)
@@ -537,6 +751,11 @@ def _ask_once(session_id, question, thinking, model, complete):
             return run.error("person", f"{type(e).__name__}: {e}", steps)
         if not found:
             who = _who(spec.person)
+            close = _did_you_mean(run, spec.person, question)
+            if close:
+                sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar}
+                return run.result("clarify", f"I couldn't find '{who}'. Did you mean one of these?",
+                                  candidates=[_public(p) for p in close], steps=steps)
             return run.result("not_found", f"I couldn't find anyone matching '{who}'.", steps=steps)
         if len(found) > 1:
             sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar}
@@ -551,6 +770,54 @@ def _ask_once(session_id, question, thinking, model, complete):
     return result
 
 
+def _did_you_mean(run, person, question=""):
+    """Nobody matched a name: offer people whose name sounds like the model's spelling, else like the name
+    words of the question itself (one SQL call, within the cap)."""
+    if not hasattr(person, "name"):
+        return []
+    try:
+        refs = people.suggest(person.name)
+        if not refs:
+            refs = list(dict.fromkeys(r for w in _question_names(question) for r in people.suggest(w)))[:5]
+        return run.sql(people.find_by_references, refs) if refs else []
+    except Exception:
+        return []
+
+
+def _resolve_people(run, sess, spec, model, thinking, spoken_ar, steps, session_id):
+    """spec.people: ONE lookup for all names, then not_found / clarify (first ambiguous name) / answer."""
+    try:
+        found = run.sql(people.find_many, spec.people)
+    except Exception as e:
+        return run.error("person", f"{type(e).__name__}: {e}", steps)
+    for i, (p, hits) in enumerate(zip(spec.people, found)):
+        if not hits:
+            close = _did_you_mean(run, p)
+            if close:
+                sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar, "people_index": i}
+                return run.result("clarify", f"I couldn't find '{_who(p)}'. Did you mean one of these?",
+                                  candidates=[_public(h) for h in close], steps=steps)
+            return run.result("not_found", f"I couldn't find anyone matching '{_who(p)}'.", steps=steps)
+    for i, (p, hits) in enumerate(zip(spec.people, found)):
+        if len(hits) > 1:
+            sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar, "people_index": i}
+            return run.result("clarify", f"I found {len(hits)} people matching '{_who(p)}'. Which one?",
+                              candidates=[_public(h) for h in hits], steps=steps)
+    rows = list({h[0]["person_id"]: h[0] for h in found}.values())     # same person named twice counts once
+    if len(rows) == 1 and spec.group_by == "person":                   # one real person: no per-person breakdown
+        spec = spec.model_copy(update={"group_by": "none"})
+        steps["query_spec"] = _spec_json(spec)
+    steps["people"] = [_person_step(r) for r in rows]
+    group = rows[0] if len(rows) == 1 else _group(rows)
+    if len(rows) == 1:
+        steps["person"] = _person_step(group)
+    result = _execute(run, spec, group, steps, spoken_ar=spoken_ar)
+    if result.status == "answer":
+        sess["pending"] = None
+        _remember(session_id, spec, group)
+    return result
+
+
 def choose(session_id, person_reference):
     sess = _session(session_id)
     pending = sess.get("pending")
@@ -559,6 +826,12 @@ def choose(session_id, person_reference):
         return run.error("person", "nothing to choose: no pending clarification for this session")
     run.model = pending["model"]
     spec = pending["spec"]
+    if "people_index" in pending:           # a multi-person question: pin that name, then resolve all again
+        named = list(spec.people)
+        named[pending["people_index"]] = PersonRef(reference=person_reference)
+        spec = spec.model_copy(update={"people": named})
+        return _resolve_people(run, sess, spec, run.model, pending["thinking"], pending["spoken_ar"],
+                               _steps(query_spec=_spec_json(spec)), session_id)
     found = run.sql(people.find_by_reference, person_reference)
     if not found:
         return run.result("not_found", f"I couldn't find anyone with reference '{person_reference}'.",

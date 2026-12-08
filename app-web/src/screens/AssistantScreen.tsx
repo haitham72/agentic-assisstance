@@ -1,4 +1,4 @@
-import { ArrowUp, AudioLines, Mic, Square } from 'lucide-react';
+import { ArrowUp, AudioLines, Mic, SquarePen, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { mockMode } from '../api/client';
@@ -35,7 +35,9 @@ export function AssistantScreen({ lang, role, assistant, back, open, status }: {
 
   return (
     <div className={showToolbar ? 'assistant-page' : 'assistant-page assistant-page-no-toolbar'}>
-      <Header title={t('Assistant')} lang={lang} back={back} action={<>{(mockMode || transcript?.mock) && <MockBadge lang={lang} />}{status}</>} />
+      <Header title={t('Assistant')} lang={lang} back={back} action={<>{(mockMode || transcript?.mock) && <MockBadge lang={lang} />}{status}
+        <button className="icon-btn" onClick={assistant.newChat} aria-label={t('New chat')} title={t('New chat')}
+          disabled={!assistant.turns.length && !assistant.busy && !assistant.failure}><SquarePen size={17} /></button></>} />
       {showToolbar && <div className="assistant-toolbar">
         {assistant.llm === 'local' && <label><span>{t('Thinking mode')}</span>
           <select aria-label={t('Thinking mode')} value={assistant.thinking} onChange={event => assistant.setThinking(event.target.value as Thinking)} disabled={busy}>

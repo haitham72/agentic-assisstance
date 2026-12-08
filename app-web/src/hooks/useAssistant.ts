@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, defaultLocalModel, isLegacyThinkingError } from '../api/client';
 import type { ApiResult } from '../api/client';
-import type { AskBody, AskResult, Language, ServiceMode, Thinking, VoiceResult } from '../api/types';
+import type { AskBody, AskResult, Language, ServiceMode, SttProvider, Thinking, VoiceResult } from '../api/types';
 import { useRecording } from './useRecording';
 import { useSpeech } from './useSpeech';
 
@@ -13,8 +13,8 @@ export interface AssistantTurn {
   transcript?: ApiResult<VoiceResult>;
 }
 
-export function useAssistant({ lang, llm, audioMode, model, autoReadVoiceAnswers }: {
-  lang: Language; llm: ServiceMode; audioMode: ServiceMode; model: string; autoReadVoiceAnswers: boolean;
+export function useAssistant({ lang, llm, audioMode, sttProvider, model, autoReadVoiceAnswers }: {
+  lang: Language; llm: ServiceMode; audioMode: ServiceMode; sttProvider: SttProvider; model: string; autoReadVoiceAnswers: boolean;
 }) {
   const { isSpeaking, speak, stopSpeech } = useSpeech(audioMode);
   const [audioTurn, setAudioTurn] = useState<AssistantTurn | null>(null);
@@ -22,6 +22,7 @@ export function useAssistant({ lang, llm, audioMode, model, autoReadVoiceAnswers
   useEffect(() => { autoRead.current = autoReadVoiceAnswers; }, [autoReadVoiceAnswers]);
   const session = useRef<string | null>(null);
   const working = useRef(false);
+  const chat = useRef(0);          // bumped by newChat(); late results from an older chat are dropped
   const [thinking, setThinking] = useState<Thinking>('instant');
   const [phase, setPhase] = useState<'Listening' | 'Transcribing' | 'Thinking' | 'Answer' | null>(null);
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
@@ -43,7 +44,7 @@ export function useAssistant({ lang, llm, audioMode, model, autoReadVoiceAnswers
   function playAnswer(turn: AssistantTurn) {
     const answer = turn.result.data;
     const text = answer.spoken_summary || answer.answer;
-    if (answer.status !== 'answer' || !text.trim()) return;
+    if ((answer.status !== 'answer' && answer.status !== 'chat') || !text.trim()) return;
     setAudioTurn(turn);
     void speak(text);
   }
@@ -64,15 +65,17 @@ export function useAssistant({ lang, llm, audioMode, model, autoReadVoiceAnswers
       session_id: getSession(), question, llm, model: model || defaultLocalModel,
       ...(llm === 'local' ? { thinking } : {}),
     };
+    const gen = chat.current;
     setPendingQuestion(question);
     setPhase('Thinking');
     try {
-      save({ question, thinking, llm, result: await api.ask(body), transcript: voice });
+      const result = await api.ask(body);
+      if (gen === chat.current) save({ question, thinking, llm, result, transcript: voice });
     } catch (error) {
-      setFailure(isLegacyThinkingError(error) ? 'This server supports Instant only. Select Instant and try again.'
+      if (gen === chat.current) setFailure(isLegacyThinkingError(error) ? 'This server supports Instant only. Select Instant and try again.'
         : 'I couldn’t complete the request. Please try again.');
     } finally {
-      finish();
+      if (gen === chat.current) finish();
     }
   }
 
@@ -90,27 +93,32 @@ export function useAssistant({ lang, llm, audioMode, model, autoReadVoiceAnswers
     if (working.current || index !== turns.length - 1 || turns[index].result.data.status !== 'clarify') return;
     const turn = turns[index];
     working.current = true;
+    const gen = chat.current;
     setFailure('');
     setPhase('Thinking');
     try {
-      save({ ...turn, result: await api.choose({ session_id: getSession(), person_reference: reference }) });
+      const result = await api.choose({ session_id: getSession(), person_reference: reference });
+      if (gen === chat.current) save({ ...turn, result });
     } catch {
-      setFailure('I couldn’t complete the request. Please try again.');
+      if (gen === chat.current) setFailure('I couldn’t complete the request. Please try again.');
     } finally {
-      finish();
+      if (gen === chat.current) finish();
     }
   }
 
   async function transcribe(blob: Blob) {
+    const gen = chat.current;
     setPhase('Transcribing');
     let response: ApiResult<VoiceResult>;
     try {
-      response = await api.voice(blob, audioMode, lang);
+      response = await api.voice(blob, audioMode, lang, sttProvider);
     } catch {
+      if (gen !== chat.current) return;
       setFailure('The recording couldn’t be transcribed. You can type your question below.');
       finish(null);
       return;
     }
+    if (gen !== chat.current) return;
     setTranscript(response);
     const text = response.data.text.trim();
     if (!text) {
@@ -137,11 +145,28 @@ export function useAssistant({ lang, llm, audioMode, model, autoReadVoiceAnswers
     void recording.start();
   }
 
+  /** Start over: clear the conversation and forget the server-side follow-up context. */
+  function newChat() {
+    chat.current += 1;
+    recording.cancel();
+    stopSpeech();
+    working.current = false;
+    setTurns([]);
+    setPendingQuestion('');
+    setFailure('');
+    setTranscript(undefined);
+    setAudioTurn(null);
+    setPhase(null);
+    const old = session.current;
+    session.current = null;
+    if (old) void api.reset(old).catch(() => {});
+  }
+
   const busy = phase === 'Listening' || phase === 'Transcribing' || phase === 'Thinking';
 
   return {
     ask, choose, llm, thinking, setThinking, phase, pendingQuestion, failure, turns, transcript, busy,
-    isSpeaking, audioTurn, playAnswer, stopSpeech,
+    isSpeaking, audioTurn, playAnswer, stopSpeech, newChat,
     listen, stop: recording.stop, cancel: recording.cancel,
   };
 }

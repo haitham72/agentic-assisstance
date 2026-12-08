@@ -4,7 +4,7 @@ Every SQL statement in the app comes from here. Columns come from the allowliste
 `A` table and the metric registry; every value is a bound parameter.
 """
 from datetime import date
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Union
 
 from sqlalchemy import Integer, and_, case, cast, distinct, exists, func, or_, select, true
 from sqlalchemy.dialects import sqlite
@@ -38,13 +38,17 @@ def _period(col, start, end):
 
 def _base_where(spec, person_id, src):
     conds = []
-    if spec.person is not None and person_id is None:
-        raise ValueError("spec.person is set but no resolved person_id was given")
-    if person_id is not None:
+    if (spec.person is not None or spec.people) and person_id is None:
+        raise ValueError("spec.person/people is set but no resolved person_id was given")
+    if isinstance(person_id, (list, tuple)):          # spec.people: the resolved ids, one per named person
+        conds.append(src.c.person_id.in_(list(person_id)))
+    elif person_id is not None:
         conds.append(src.c.person_id == person_id)
     for name in ("category", "subcategory", "status", "nationality", "gender"):
         v = getattr(spec.filters, name)
-        if v is not None:
+        if isinstance(v, list):
+            conds.append(src.c[name].in_(v))
+        elif v is not None:
             conds.append(src.c[name] == v)
     for i, tag in enumerate(spec.filters.tags):     # request must carry every listed tag
         rt = RT.alias(f"tag_filter_{i}")           # aliased: group_by tag joins RT itself
@@ -100,7 +104,7 @@ def _contributes(m, src, start, end):
     return func.count().filter(cond)
 
 
-def build(spec: QuerySpec, person_id: Optional[str] = None, as_of_date: Optional[date] = None):
+def build(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as_of_date: Optional[date] = None):
     """Return (statement, columns, limit)."""
     as_of_date = as_of_date or date.fromisoformat(AS_OF[:10])
     if isinstance(as_of_date, str):
@@ -200,7 +204,7 @@ def build(spec: QuerySpec, person_id: Optional[str] = None, as_of_date: Optional
     return stmt.limit(spec.limit + 1), columns, spec.limit
 
 
-def run(spec: QuerySpec, person_id: Optional[str] = None, as_of_date=None, engine=None) -> Result:
+def run(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as_of_date=None, engine=None) -> Result:
     """Compile and execute one QuerySpec. person_id is the already-resolved person."""
     stmt, columns, limit = build(spec, person_id, as_of_date)
     compiled = stmt.compile(dialect=sqlite.dialect())
@@ -218,7 +222,7 @@ ATTACHMENTS = table("attachments", column("request_id", _Text), column("kind", _
 EVIDENCE_LIMIT = 20
 
 
-def build_evidence(spec: QuerySpec, person_id: Optional[str] = None, as_of_date=None):
+def build_evidence(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as_of_date=None):
     """SELECT of the request records behind the answer, newest first, with total_records in one
     column (count(*) over ()). Same person, period and filters as the answer. None when the
     answer is not about individual requests (grouped results: the rows are the evidence)."""
@@ -244,7 +248,7 @@ def build_evidence(spec: QuerySpec, person_id: Optional[str] = None, as_of_date=
         if m.uses_period:
             cond = and_(cond, _period(A.c[m.date], start, end))
         where.append(cond)
-    cols = [A.c.assistance_id, A.c.reference, A.c.person_reference, A.c.name_en, A.c.requested_date,
+    cols = [A.c.assistance_id, A.c.reference, A.c.person_reference, A.c.name_en, A.c.name_ar, A.c.requested_date,
             A.c.category, A.c.subcategory, A.c.requested_amount, A.c.approved_amount, A.c.paid_amount,
             A.c.status, A.c.paid_date, A.c.payment_voucher, func.count().over().label("total_records")]
     return (select(*cols).where(and_(*where))
@@ -266,7 +270,7 @@ def run_evidence(spec, person_id=None, as_of_date=None, engine=None):
                 att.setdefault(r.request_id, []).append({"kind": r.kind, "path": r.path, "caption": r.caption})
     return {"total_records": rows[0]["total_records"] if rows else 0,
             "records": [{"reference": r["reference"], "person_reference": r["person_reference"],
-                         "name_en": r["name_en"], "created": r["requested_date"],
+                         "name_en": r["name_en"], "name_ar": r["name_ar"], "created": r["requested_date"],
                          "category": r["category"], "subcategory": r["subcategory"],
                          "requested_aed": r["requested_amount"], "approved_aed": r["approved_amount"],
                          "paid_aed": r["paid_amount"], "status": r["status"], "paid_date": r["paid_date"],

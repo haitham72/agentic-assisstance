@@ -1,7 +1,7 @@
 import * as mock from './mock';
 import type {
   AskBody, AskResult, ChooseBody, HealthResult, HomeResult, Language, ModelResult, PeopleResult,
-  ProfileRange, ProfileResult, RequestDetail, RequestsQuery, RequestsResult, Role, ServiceMode, TtsBody, VoiceResult,
+  ProfileRange, ProfileResult, RequestDetail, RequestsQuery, RequestsResult, Role, ServiceMode, SttProvider, TtsBody, VoiceResult,
 } from './types';
 
 export const mockMode = import.meta.env.VITE_MOCK === '1';
@@ -98,6 +98,10 @@ export const api = {
       throw error;
     }
   },
+  async reset(sessionId: string): Promise<void> {
+    if (mockMode) return;
+    await fetch(apiBase + '/api/reset', json({ session_id: sessionId }));
+  },
   async tts(body: TtsBody, signal: AbortSignal): Promise<Blob | null> {
     if (mockMode) return null;
     const response = await fetch(apiBase + '/api/tts', { ...json(body), signal });
@@ -111,12 +115,13 @@ export const api = {
   ask: (body: AskBody) => call(() => askLive(body), () => mock.mockAsk(body)),
   choose: (body: ChooseBody) =>
     call<AskResult>(() => request('/api/choose', json(body)), () => mock.mockChoose(body)),
-  voice: (audio: Blob, audioMode: ServiceMode, lang: Language) => {
+  voice: (audio: Blob, audioMode: ServiceMode, lang: Language, sttProvider: SttProvider = 'google') => {
     const form = new FormData();
     const extension = audio.type.includes('mp4') ? 'm4a' : audio.type.includes('wav') ? 'wav' : 'webm';
     form.append('audio', audio, `recording.${extension}`);
     form.append('audio_mode', audioMode);
     form.append('lang', lang);
+    form.append('stt_provider', sttProvider);
     return call<VoiceResult>(() => request('/api/voice', { method: 'POST', body: form }), () => mock.mockVoice(lang, audioMode));
   },
 };

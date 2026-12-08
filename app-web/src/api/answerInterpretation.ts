@@ -30,7 +30,9 @@ const filterKeys = ['gender', 'nationality', 'category', 'subcategory', 'status'
 
 export function answerInterpretation(steps: AskSteps | undefined) {
   const person = steps?.person;
-  const subject = person ? [person.name_en, person.person_reference && `(${person.person_reference})`].filter(Boolean).join(' ') : 'Everyone';
+  const named = steps?.people && steps.people.length > 1 ? steps.people : null;
+  const subject = named ? named.map(p => `${p.name_en} (${p.person_reference})`).join(' + ')
+    : person ? [person.name_en, person.person_reference && `(${person.person_reference})`].filter(Boolean).join(' ') : 'Everyone';
   const spec = steps?.query_spec;
   const metrics = Array.isArray(spec?.metrics) ? spec.metrics.flatMap(metric => {
     if (typeof metric !== 'string') return [];

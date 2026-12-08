@@ -100,7 +100,7 @@ def test_clarify_choose_reset(client):
 
 def test_questions_endpoint(client):
     j = client.get("/api/questions").json()
-    assert j["total"] == 101 and j["with_expected"] == len(bench.load_expected()) >= 8
+    assert j["total"] == 109 and j["with_expected"] == len(bench.load_expected()) >= 8
     q = next(q for q in j["questions"] if q["id"] == "Q001")
     assert q == {"id": "Q001", "question": q["question"], "has_expected": True, "follow_up_of": None}
 

@@ -604,5 +604,53 @@
   "question": "How many grants did Saeed get this year?",
   "follow_up_of": null,
   "intent": "clarify between P015, P039 and P070"
+ },
+ {
+  "id": "Q102",
+  "question": "Compare how much Ahmed Al Mansoori and Fatima Al Zaabi received in cash and medical in 2025.",
+  "follow_up_of": null,
+  "intent": "people: P001 vs P002, category list cash+medical, paid_aed by person; P002 has none (zero row)"
+ },
+ {
+  "id": "Q103",
+  "question": "How much did P001 and P008 get together in 2025?",
+  "follow_up_of": null,
+  "intent": "people by reference, combined paid_aed (group_by none)"
+ },
+ {
+  "id": "Q104",
+  "question": "How many paid grants did Khalid Al Suwaidi and Mariam Al Kaabi each get this year?",
+  "follow_up_of": null,
+  "intent": "people: P007 vs P008 paid_count this year; P008 has none (zero row)"
+ },
+ {
+  "id": "Q105",
+  "question": "Break down what Ahmed Al Mansoori and Fatima Al Zaabi received by category this year.",
+  "follow_up_of": null,
+  "intent": "people combined, group_by category, paid_aed this year"
+ },
+ {
+  "id": "Q106",
+  "question": "How many requests did P007 and P008 submit for office or cash help in 2024?",
+  "follow_up_of": null,
+  "intent": "people by reference, request_count per person (no 'together'), category list office+cash, requested date"
+ },
+ {
+  "id": "Q107",
+  "question": "كم استلم أحمد المنصوري ومحمد البلوشي معاً في ٢٠٢٤؟",
+  "follow_up_of": null,
+  "intent": "Arabic names copied as written; people P001+P003 combined paid_aed 2024"
+ },
+ {
+  "id": "Q108",
+  "question": "How many divorced women are there?",
+  "follow_up_of": "Q001",
+  "intent": "fresh question right after a person question: must NOT inherit P001; distinct female people with the divorced tag, all time"
+ },
+ {
+  "id": "Q109",
+  "question": "Which beneficiary was paid the most in 2025?",
+  "follow_up_of": "Q001",
+  "intent": "fresh ranking right after a person question: everyone, top paid 2025 with ties, not P001 alone"
  }
 ]

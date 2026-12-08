@@ -159,7 +159,7 @@ def test_google_stt_with_phrase_hints_and_fallback(monkeypatch, db, requested, p
     from app import settings
     monkeypatch.setattr(voice, "_to_wav", lambda s, d: None)
     monkeypatch.setattr(voice.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 0, "stderr": ""})())
-    monkeypatch.setattr(voice, "_transcribe", lambda p: {"text": "whisper text", "language": "en"})
+    monkeypatch.setattr(voice, "_transcribe", lambda p, language=None: seen.setdefault("whisper_lang", language) and None or {"text": "whisper text", "language": "en"})
     monkeypatch.setenv("GOOGLE_STT_API_KEY", "test-key-not-real")
     monkeypatch.setattr(settings, "_cache", {})
     monkeypatch.setattr(voice, "_phrases", None)
@@ -204,20 +204,24 @@ def test_google_stt_with_phrase_hints_and_fallback(monkeypatch, db, requested, p
     assert voice.transcribe_bytes(b"x", ".wav")["engine"] == "whisper"        # default mode is local
 
 
-def test_whisper_gets_domain_words_as_initial_prompt(monkeypatch):
+@pytest.mark.parametrize("detected", ["ar", "en"])
+def test_whisper_locks_detected_language_with_matching_hints(monkeypatch, detected):
     import sys, types
     seen = {}
-    fake = types.SimpleNamespace(transcribe=lambda path, **kw: seen.update(kw) or {"text": "x", "language": "ar"})
+    fake = types.SimpleNamespace(transcribe=lambda path, **kw: seen.update(kw) or {"text": "x", "language": "zh"})
     monkeypatch.setitem(sys.modules, "mlx_whisper", fake)
-    voice._transcribe("a.wav")
-    assert "منحة" in seen["initial_prompt"] and "grants" in seen["initial_prompt"]
+    monkeypatch.setattr(voice, "_detect", lambda path, hint=None: detected)
+    out = voice._transcribe("a.wav")
+    assert seen["language"] == detected and out["language"] == detected      # locked for the whole clip
+    assert seen["temperature"] == 0.1 and seen["condition_on_previous_text"] is False
+    assert ("منحة" in seen["initial_prompt"]) == (detected == "ar") and ("grants" in seen["initial_prompt"]) == (detected == "en")
 
 
 def test_voice_endpoint_accepts_audio_mode_and_language(monkeypatch):
     seen = []
 
-    def transcribe(data, suffix, mode, *, lang):
-        seen.append((mode, lang))
+    def transcribe(data, suffix, mode, *, lang, provider):
+        seen.append((mode, lang, provider))
         return {"text": "t", "lang": "en", "ms": 1, "engine": "whisper"}
 
     monkeypatch.setattr(voice, "transcribe_bytes", transcribe)
@@ -227,4 +231,59 @@ def test_voice_endpoint_accepts_audio_mode_and_language(monkeypatch):
     for lang in ("en", "ar", "auto"):
         assert client.post("/api/voice", files=files, data={"audio_mode": "cloud", "lang": lang}).status_code == 200
     assert client.post("/api/voice", files=files, data={"lang": "fr"}).status_code == 422
-    assert seen == [("local", "auto"), ("cloud", "en"), ("cloud", "ar"), ("cloud", "auto")]
+    assert client.post("/api/voice", files=files, data={"audio_mode": "cloud", "stt_provider": "openai"}).status_code == 200
+    assert client.post("/api/voice", files=files, data={"stt_provider": "azure"}).status_code == 422
+    assert seen == [("local", "auto", "google"), ("cloud", "en", "google"), ("cloud", "ar", "google"),
+                    ("cloud", "auto", "google"), ("cloud", "auto", "openai")]
+
+
+@pytest.mark.parametrize(("requested", "reply", "expected_lang"), [
+    ("auto", "كم منحة", "ar"), ("en", "how many grants", "en"), ("ar", "كم منحة", "ar"),
+])
+def test_openai_stt_fake_transport_and_fallback(monkeypatch, requested, reply, expected_lang):
+    import httpx
+    monkeypatch.setattr(voice, "_to_wav", lambda s, d: open(d, "wb").write(b"\0" * 20000))   # fake speech-length WAV
+    monkeypatch.setattr(voice, "_transcribe", lambda p, *a, **k: {"text": "whisper text", "language": "en"})
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(settings, "_cache", {})
+    seen = {}
+
+    def handler(request):
+        seen["auth"], seen["url"], seen["body"] = request.headers["authorization"], str(request.url), request.content
+        return httpx.Response(200, json={"text": reply})
+    monkeypatch.setattr(voice, "_http", httpx.Client(transport=httpx.MockTransport(handler)))
+    j = voice.transcribe_bytes(b"x", ".wav", "cloud", lang=requested, provider="openai")
+    assert j["engine"] == "openai" and j["lang"] == expected_lang and j["text"] == reply
+    assert seen["url"] == voice.OPENAI_STT_URL and seen["auth"] == "Bearer test-key-not-real"
+    body = seen["body"].decode("utf-8", "ignore")
+    assert ('name="language"' in body) == (requested != "auto")
+    assert "test-key-not-real" not in json.dumps(j)                          # the key never leaks into a response
+    monkeypatch.setattr(voice, "_http", httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(429))))
+    j = voice.transcribe_bytes(b"x", ".wav", "cloud", lang=requested, provider="openai")
+    assert j["engine"] == "whisper" and j["text"] == "whisper text"          # no credits / any error -> local whisper
+    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.setattr(settings, "_cache", {})
+    monkeypatch.setattr(settings, "ENV_FILES", ())
+    assert voice.transcribe_bytes(b"x", ".wav", "cloud", provider="openai")["engine"] == "whisper"   # no key -> whisper
+
+
+def test_collapse_whisper_repetition_loops():
+    assert voice._collapse_repeats("how much did Ahmed get " + "thank you " * 20) == "how much did Ahmed get thank you"
+    assert voice._collapse_repeats("منحة " * 30 + "كم استلم") == "منحة كم استلم"
+    assert voice._collapse_repeats("very very good") == "very very good"            # 2x is normal speech
+
+
+def test_silence_only_recording_returns_no_text(tmp_path):
+    import shutil, subprocess
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg missing")
+    src = tmp_path / "silence.wav"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "3", str(src)], check=True)
+    r = voice.transcribe_bytes(src.read_bytes(), ".wav")
+    assert r["text"] == "" and r["engine"] == "whisper"
+
+
+def test_short_word_repeats_are_speech_not_loops():
+    assert voice._collapse_repeats("very very very good") == "very very very good"
+    assert voice._collapse_repeats("no no no") == "no no no"
+    assert voice._collapse_repeats("show " * 6 + "grants") == "show grants"

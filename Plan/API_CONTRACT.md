@@ -44,9 +44,10 @@ Returns an **AskResult**. `reasoning_tokens` is how many reasoning tokens were a
 ```
 - `status` is one of:
   - `answer`
-  - `clarify` (the name matched more than one person)
+  - `clarify` (the name matched more than one person, or matched nobody but sounds like someone: "I couldn't find 'Roshet'. Did you mean one of these?" with sound-alike `candidates`; choosing one works the same way)
   - `not_found` (no person matched)
   - `unsupported` (the question can't be expressed yet)
+  - `chat` (greeting / thanks / small talk only: a short help reply in the question's language, no LLM call, no SQL; `spoken_summary` set)
   - `error`
 - When `status` is `clarify`: `answer` holds the question back to the user (for example "I found 3 people named Saeed. Which one?") and `candidates` lists them:
   ```json
@@ -58,7 +59,8 @@ Returns an **AskResult**. `reasoning_tokens` is how many reasoning tokens were a
 ### Proof: `evidence` and `block` (in every `answer`)
 ```json
 "evidence": {"total_records": 9, "records": [
-  {"reference": "AssistanceReq/2026/12/0009", "created": "2026-11-10", "category": "cash", "subcategory": "emergency",
+  {"reference": "AssistanceReq/2026/12/0009", "person_reference": "P001", "name_en": "Ahmed Al Mansoori",
+   "name_ar": "أحمد المنصوري", "created": "2026-11-10", "category": "cash", "subcategory": "emergency",
    "requested_aed": 3500, "approved_aed": 3000, "paid_aed": 3000, "status": "paid", "paid_date": "2026-12-01",
    "payment_voucher": "PV/202612/014", "attachments": []}
 ]},
@@ -167,10 +169,10 @@ These are deterministic screen data. **No LLM is involved**, and they all respon
 | `GET /api/people?q=` | `{"items": [{"person_reference", "name_en", "name_ar", "initials", "photo_url", "occupation", "total_paid_aed"}]}` |
 | `GET /api/people/{person_reference}?range=all\|7d\|30d\|90d` | `{"person": {"person_reference", "name_en", "name_ar", "initials", "photo_url", "occupation", "nationality", "emirates_id_masked"}, "total_assistance_aed", "requests_count", "by_category": [{"category", "label", "count", "amount_aed"}], "items": [RequestCard]}`. This is the Profile screen; `range` is the All Time / 7 / 30 / 90 days chips. |
 | `GET /files/{path}` | Static attachment images (the `url` values above) |
-| `POST /api/voice` (multipart field `audio`, webm/m4a/wav) | `{"text", "lang": "en"\|"ar", "ms", "engine"}`. The optional multipart fields are `audio_mode` (`local` by default, or `cloud`) and `lang` (`en`, `ar`, or `auto` by default). Google Cloud Speech-to-Text v1 uses en-US with English-only hints for `en`, or ar-AE with Arabic-only hints for `ar`. Only `auto` enables ar-AE as an alternative to en-US and sends hints in both languages. Cloud errors fall back to local mlx-whisper. The app then sends `text` to `/api/ask`. |
-| `POST /api/ask` | As above, with `evidence` and `block`. It also takes `"llm": "local"|"cloud"` (default `local`). `local` means Qwen in LM Studio, with `model` naming the loaded model. `cloud` means the **Codex CLI** signed in on this machine (`codex exec` with `--output-schema`), and `model` is ignored. **No OpenAI API is used anywhere.** Thinking modes apply to local only; cloud uses Codex's own setting. If cloud fails or times out (10 s), it falls back once to local and the result is marked `"fallback": "local"`. The result always reports `llm` and `model`. Every answer also carries `suggestions` (see below). With `local`, `model` names an LM Studio model; with `cloud`, the backend's configured cloud model is used. |
+| `POST /api/voice` (multipart field `audio`, webm/m4a/wav) | `{"text", "lang": "en"\|"ar", "ms", "engine"}`. The optional multipart fields are `audio_mode` (`local` by default, or `cloud`) `lang` (`en`, `ar`, or `auto` by default), and `stt_provider` (`google` by default, or `openai`; used only when `audio_mode` is `cloud`). OpenAI transcription (`OPENAI_STT_MODEL`, default `gpt-4o-mini-transcribe`) locks the language for `en`/`ar` and auto-detects for `auto`; `engine` is then `openai`. Google Cloud Speech-to-Text v1 uses en-US with English-only hints for `en`, or ar-AE with Arabic-only hints for `ar`. Only `auto` enables ar-AE as an alternative to en-US and sends hints in both languages. Cloud errors fall back to local mlx-whisper. The app then sends `text` to `/api/ask`. |
+| `POST /api/ask` | As above, with `evidence` and `block`. It also takes `"llm": "local"|"cloud"` (default `local`). `local` means Qwen in LM Studio, with `model` naming the loaded model. `cloud` means the **Codex CLI** signed in on this machine (`codex exec` with `--output-schema`), and `model` is ignored. **No OpenAI API is used for the LLM** (OpenAI is only an optional cloud STT provider). Thinking modes apply to local only; cloud uses Codex's own setting. If cloud fails or times out (10 s), it falls back once to local and the result is marked `"fallback": "local"`. The result always reports `llm` and `model`. Every answer also carries `suggestions` (see below). With `local`, `model` names an LM Studio model; with `cloud`, the backend's configured cloud model is used. |
 
-| `POST /api/tts` `{"text", "lang": "en"\|"ar", "audio_mode": "local"\|"cloud"}` | `audio/mpeg`. `local`: Kokoro (our own container) for English, and macOS `say` with the Arabic voice for Arabic, because Kokoro has no Arabic. `cloud`: **Google Cloud Text-to-Speech v1**, with voices from `GOOGLE_TTS_VOICE_EN` and `GOOGLE_TTS_VOICE_AR`. Any failure, or anything over 2 s, returns **204**; the app stays silent (never use browser `speechSynthesis`). |
+| `POST /api/tts` `{"text", "lang": "en"\|"ar", "audio_mode": "local"\|"cloud"}` | `audio/mpeg`. `local`: Kokoro (our own container) for English, and macOS `say` with the Arabic voice for Arabic, because Kokoro has no Arabic. English never falls back: Kokoro down returns **204**. The `X-TTS-Engine` header (`kokoro` \| `say` \| `google`) names the engine. `cloud`: **Google Cloud Text-to-Speech v1**, with voices from `GOOGLE_TTS_VOICE_EN` and `GOOGLE_TTS_VOICE_AR`. Any failure, or anything over 2 s, returns **204**; the app stays silent (never use browser `speechSynthesis`). |
 | `GET /api/health` | `{"ok", "llm_local_loaded": [...], "llm_cloud": {"model", "ok"}, "stt": {"local", "cloud"}, "tts": {"local", "cloud"}, "warm": true}`, where each sub-field is a boolean or a short status.. The app shows a small status dot. |
 
 **Speaking the answer (the app's job):** only auto-speak answers to **voice** questions (typed questions stay silent unless the user taps the Replay button). Send `answer.spoken_summary` (never full tables/lists) to `/api/tts` with a 2.5 s timeout. If it returns anything other than 200 or times out, stay silent — **never** fall back to the browser's `speechSynthesis`. The demo must never wait on audio or play robotic browser speech.
@@ -179,6 +181,6 @@ These are deterministic screen data. **No LLM is involved**, and they all respon
 
 **The two switches in the app's Settings (as in HAV):**
 - **Model: Local | Cloud**, sent as `llm` with every /api/ask. Local also shows the dropdown of loaded Qwen models.
-- **Audio: Local | Cloud**, sent as `audio_mode` to /api/voice and /api/tts.
+- **Audio: Local | Cloud**, sent as `audio_mode` to /api/voice and /api/tts. With Cloud, **Speech-to-text: Google | OpenAI** is sent as `stt_provider` to /api/voice. `/api/health` `stt` reports `local`, `cloud` (Google key) and `openai` (OpenAI key).
 
 Both default to Local and are remembered in localStorage. **Thinking: Instant | Medium | High** is separate, and always starts on Instant.

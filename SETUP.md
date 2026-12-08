@@ -64,7 +64,7 @@ Local mode works out of the box with no `.env` file. To enable **Audio: Cloud** 
 cp .env.example .env
 ```
 
-Edit `.env` (git-ignored via `.env*`) and add your Google Cloud keys:
+Edit `.env` (git-ignored via `.env*`) and add your Google Cloud keys. If `.env.hav` exists, the app reads it **instead of** `.env`:
 ```env
 GOOGLE_STT_API_KEY=your-google-cloud-api-key
 GOOGLE_TTS_API_KEY=your-google-cloud-api-key

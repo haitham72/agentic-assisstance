@@ -2,7 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api/client';
-import type { Language, Role, ServiceMode } from '../api/types';
+import type { Language, Role, ServiceMode, SttProvider } from '../api/types';
 import { translator } from '../i18n';
 import { useResource } from '../hooks/useResource';
 import { Header } from '../components/Header';
@@ -14,6 +14,7 @@ export interface Preferences {
   role: Role;
   llm: ServiceMode;
   audioMode: ServiceMode;
+  sttProvider: SttProvider;
   autoReadVoiceAnswers: boolean;
   model: string;
 }
@@ -21,7 +22,7 @@ export interface Preferences {
 export function SettingsScreen({ preferences, update, visible, status }: {
   preferences: Preferences; update: (patch: Partial<Preferences>) => void; visible: boolean; status: ReactNode;
 }) {
-  const { lang, role, llm, audioMode, model, autoReadVoiceAnswers } = preferences;
+  const { lang, role, llm, audioMode, sttProvider, model, autoReadVoiceAnswers } = preferences;
   const t = translator(lang);
   const { result, error, retry } = useResource(api.model, visible);
   const models = result?.data;
@@ -65,6 +66,9 @@ export function SettingsScreen({ preferences, update, visible, status }: {
         <section className="settings-card">
           <h2>{t('Audio')}</h2>
           <Segmented<ServiceMode> label={t('Audio')} value={audioMode} onChange={value => update({ audioMode: value })} options={[...modes]} />
+          {audioMode === 'cloud' && <Segmented<SttProvider> label={t('Speech-to-text')} value={sttProvider}
+            onChange={value => update({ sttProvider: value })}
+            options={[{ value: 'google', label: 'Google' }, { value: 'openai', label: 'OpenAI' }]} />}
           <label className="audio-read-toggle">
             {t('Auto-read voice answers')}
             <input type="checkbox" role="switch" checked={autoReadVoiceAnswers}

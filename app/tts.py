@@ -1,6 +1,6 @@
 """Text-to-speech, two modes. Returns MP3 bytes, or None (the route answers 204) on any failure or after 2 s.
 
-local: English = Kokoro (our own container, /v1/audio/speech on 127.0.0.1:8031);
+local: English = Kokoro only (our own container, /v1/audio/speech on 127.0.0.1:8031); no fallback, Kokoro down -> 204;
        Arabic  = macOS `say -v Majed` converted to mp3 by ffmpeg (Kokoro has no Arabic).
 cloud: Google Cloud Text-to-Speech v1 (voices from GOOGLE_TTS_VOICE_EN / _AR); the key only through app.settings.
 """
@@ -15,14 +15,14 @@ from app import settings
 
 TTS_TIMEOUT = 2.0
 KOKORO_URL = "http://127.0.0.1:8031/v1/audio/speech"
-KOKORO_VOICE = "af_heart"
+KOKORO_VOICE = "am_michael"          # male; women: af_heart, af_bella, bf_emma
 ARABIC_VOICE = "Majed"
 _http = None   # tests inject an httpx.Client with a fake transport
 _run = subprocess.run
 
 
 GOOGLE_TTS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
-GOOGLE_LANG = {"en": ("en-US", "en-US-Standard-F"), "ar": ("ar-XA", "ar-XA-Standard-A")}
+GOOGLE_LANG = {"en": ("en-US", "en-US-Standard-D"), "ar": ("ar-XA", "ar-XA-Standard-B")}   # male, Standard tier (not WaveNet/Neural2)
 
 
 def cloud_configured():
@@ -80,5 +80,5 @@ def synthesize(text, lang, audio_mode="local"):
         if audio_mode == "cloud":
             return _google(text, lang) if cloud_configured() else None
         return _kokoro(text) if lang == "en" else _say_arabic(text)
-    except Exception:           # any error, including a timeout, means "use the browser voice"
+    except Exception:           # any error, including a timeout, means silence (204)
         return None

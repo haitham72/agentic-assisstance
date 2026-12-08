@@ -340,3 +340,56 @@ FROM purchases p JOIN people pe ON pe.id = p.person_id WHERE pe.reference = 'P00
 -- Q099 value
 -- P004 paid grants, lifetime (known person, zero).
 SELECT COUNT(*) FROM purchases p JOIN people pe ON pe.id = p.person_id WHERE pe.reference = 'P004' AND p.paid_amount > 0 AND p.paid_at IS NOT NULL;
+
+
+-- Q102 rows_unordered
+-- P001 vs P002, cash + medical, paid in 2025; a named person with nothing still shows 0.
+SELECT pe.reference, COALESCE(SUM(p.paid_amount), 0)
+FROM people pe LEFT JOIN purchases p ON p.person_id = pe.id AND p.paid_amount > 0 AND p.paid_at IS NOT NULL AND p.category IN ('cash', 'medical')
+  AND p.paid_at >= '2025-01-01 00:00:00' AND p.paid_at < '2026-01-01 00:00:00'
+WHERE pe.reference IN ('P001', 'P002') GROUP BY pe.reference;
+
+-- Q103 value
+-- P001 + P008 combined paid in 2025.
+SELECT SUM(p.paid_amount) FROM purchases p JOIN people pe ON pe.id = p.person_id
+WHERE pe.reference IN ('P001', 'P008') AND p.paid_amount > 0 AND p.paid_at IS NOT NULL AND p.paid_at >= '2025-01-01 00:00:00' AND p.paid_at < '2026-01-01 00:00:00';
+
+-- Q104 rows_unordered
+-- P007 vs P008 paid grants this year (2026-01-01 .. as_of).
+SELECT pe.reference, COUNT(p.id)
+FROM people pe LEFT JOIN purchases p ON p.person_id = pe.id AND p.paid_amount > 0 AND p.paid_at IS NOT NULL
+  AND p.paid_at >= '2026-01-01 00:00:00' AND p.paid_at < '2026-12-08 00:00:00'
+WHERE pe.reference IN ('P007', 'P008') GROUP BY pe.reference;
+
+-- Q105 rows_unordered
+-- P001 + P002 combined, paid this year, by category.
+SELECT p.category, SUM(p.paid_amount) FROM purchases p JOIN people pe ON pe.id = p.person_id
+WHERE pe.reference IN ('P001', 'P002') AND p.paid_amount > 0 AND p.paid_at IS NOT NULL AND p.paid_at >= '2026-01-01 00:00:00' AND p.paid_at < '2026-12-08 00:00:00'
+GROUP BY p.category;
+
+-- Q106 rows_unordered
+-- P007 vs P008 requests submitted in 2024 for office or cash (several people, no "together": one row each).
+SELECT pe.reference, COUNT(p.id)
+FROM people pe LEFT JOIN purchases p ON p.person_id = pe.id AND p.category IN ('office', 'cash')
+  AND p.requested_at >= '2024-01-01 00:00:00' AND p.requested_at < '2025-01-01 00:00:00'
+WHERE pe.reference IN ('P007', 'P008') GROUP BY pe.reference;
+
+-- Q107 value
+-- Arabic: P001 + P003 combined paid in 2024.
+SELECT SUM(p.paid_amount) FROM purchases p JOIN people pe ON pe.id = p.person_id
+WHERE pe.reference IN ('P001', 'P003') AND p.paid_amount > 0 AND p.paid_at IS NOT NULL AND p.paid_at >= '2024-01-01 00:00:00' AND p.paid_at < '2025-01-01 00:00:00';
+
+-- Q108 value
+-- Asked right after Q001 (Ahmed): a fresh question, so everyone. Divorced women = distinct female people with a divorced-tagged request.
+SELECT COUNT(DISTINCT pe.id) FROM purchases p JOIN people pe ON pe.id = p.person_id
+JOIN request_tags t ON t.request_id = p.id
+WHERE t.tag = 'divorced' AND pe.gender = 'female';
+
+-- Q109 rows
+-- Asked right after Q001: top paid beneficiary in 2025 over everyone, all ties.
+WITH t AS (
+  SELECT pe.reference AS ref, SUM(p.paid_amount) AS val
+  FROM purchases p JOIN people pe ON pe.id = p.person_id
+  WHERE p.paid_amount > 0 AND p.paid_at IS NOT NULL AND p.paid_at >= '2025-01-01 00:00:00' AND p.paid_at < '2026-01-01 00:00:00'
+  GROUP BY p.person_id)
+SELECT ref, val FROM t WHERE val = (SELECT MAX(val) FROM t) ORDER BY ref;

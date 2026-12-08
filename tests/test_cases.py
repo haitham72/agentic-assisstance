@@ -5,6 +5,7 @@ from datetime import datetime
 
 import pytest
 
+import enrich_cases
 import generate_data
 import load_data
 from app import case_truth as ct
@@ -111,9 +112,28 @@ def test_top_issues_for_divorced_women(built, eng):
     assert run(spec(metrics=["distinct_people"], filters={"tags": ["divorced"], "gender": "female"}), engine=eng).rows == [[p]]
 
 
+def _is_case_link(a):
+    return a["id"] == enrich_cases._uid(f"att-{a['purchase_reference']}-{a['path']}")
+
+
+def test_spread_attachments_match_subcategory_and_tags(built):
+    purchases = {r["reference"]: r for r in rd(built, "purchases.csv")}
+    tags = {}
+    for r in rd(built, "request_tags.csv"):
+        tags.setdefault(r["purchase_reference"], set()).add(r["tag"])
+    manifest = {t["tile"]: t for t in json.load(open(generate_data.__file__.replace("scripts/generate_data.py", "seed/attachments/manifest.json")))}
+    spread = [a for a in rd(built, "attachments.csv") if not _is_case_link(a)]
+    refs = {a["purchase_reference"] for a in spread}
+    assert len(refs) > 0.6 * len(purchases)                                   # most requests now show documents
+    for a in spread:
+        p, t = purchases[a["purchase_reference"]], manifest[a["path"]]
+        assert p["has_documents"] == "1" and p["subcategory"] in t["subcategories"] and a["caption"] == t["caption"]
+        assert all(tag in tags.get(p["reference"], set()) for w, tag in enrich_cases.TILE_FACTS if w in t["caption"].lower())
+
+
 def test_attachment_cases_link_to_one_person_each(built):
     purchases = {r["reference"]: r for r in rd(built, "purchases.csv")}
-    att = rd(built, "attachments.csv")
+    att = [a for a in rd(built, "attachments.csv") if _is_case_link(a)]       # the 45 story-case links
     manifest = json.load(open(generate_data.__file__.replace("scripts/generate_data.py", "seed/attachments/manifest.json")))
     assert len(att) == len(manifest) == 45
     by_case = {}
@@ -160,7 +180,8 @@ def test_story_briefs(tmp_path):
         for path, value in b["facts"].items():
             a, k = path.split(".")
             assert t[a][k] == value                           # facts carry the real numbers
-    att_ids = {purchases[next(p["id"] for p in purchases.values() if p["reference"] == a["purchase_reference"])]["id"] for a in rd(tmp_path, "attachments.csv")}
+    att_ids = {purchases[next(p["id"] for p in purchases.values() if p["reference"] == a["purchase_reference"])]["id"]
+               for a in rd(tmp_path, "attachments.csv") if _is_case_link(a)}
     assert att_ids <= {b["request_id"] for b in briefs}                       # every attached request has a brief
     assert sum(1 for b in briefs if b["documents"]) == len(att_ids)
     again = tmp_path / "again"
@@ -187,7 +208,8 @@ def test_new_tables_and_prior_facts_unchanged(built, eng):
     with eng.connect() as c:
         assert c.execute(text("select count(*) from case_truth")).scalar() == 1210
         assert c.execute(text("select count(*) from person_profiles")).scalar() == 80
-        assert c.execute(text("select count(*) from attachments")).scalar() == 45
+        assert c.execute(text("select count(*) from attachments")).scalar() == len(rd(built, "attachments.csv"))
+    assert sum(_is_case_link(a) for a in rd(built, "attachments.csv")) == 45
     assert run(spec(person={"reference": "P001"}, metrics=["paid_count", "paid_aed"]),
                engine=eng, person_id=_pid(eng)).rows == [[9, 47000]]
 

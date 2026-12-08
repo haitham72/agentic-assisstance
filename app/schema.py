@@ -34,12 +34,21 @@ class PersonName(_Strict):
 
 
 class Filters(_Strict):
-    category: Optional[Category] = None
-    subcategory: Optional[Subcategory] = None
+    category: Optional[Union[Category, list[Category]]] = None            # one value or a list (= any of them)
+    subcategory: Optional[Union[Subcategory, list[Subcategory]]] = None
     status: Optional[Status] = None
     nationality: Optional[StrictStr] = Field(default=None, max_length=40)   # stored/filterable; never in a score
     gender: Optional[Literal["male", "female"]] = None
     tags: list[Tag] = Field(default_factory=list, max_length=3)    # the request must have ALL of these tags
+
+    @model_validator(mode="after")
+    def _one_value_lists(self):
+        for name in ("category", "subcategory"):
+            v = getattr(self, name)
+            if isinstance(v, list):
+                v = list(dict.fromkeys(v))
+                setattr(self, name, None if not v else v[0] if len(v) == 1 else v)
+        return self
 
 
 class Having(_Strict):
@@ -52,6 +61,7 @@ class QuerySpec(_Strict):
     mode: Literal["aggregate", "list", "gaps", "unsupported"] = "aggregate"
     reason: Optional[StrictStr] = Field(default=None, max_length=200)   # only for mode unsupported
     person: Optional[Union[PersonRef, PersonEid, PersonName]]   # required; null = everyone
+    people: list[Union[PersonRef, PersonEid, PersonName]] = Field(default_factory=list, max_length=5)  # 2-5 named people
     metrics: list[MetricName] = Field(max_length=4)   # required; [] only for list mode
     period: DateRange                       # required: no time wording means preset all_time
     filters: Filters = Field(default_factory=Filters)
@@ -73,6 +83,13 @@ class QuerySpec(_Strict):
             if not self.reason:
                 raise ValueError("unsupported mode needs a short reason")
             return self
+        if self.people:
+            if self.person is not None:     # models often fill both; agent._ground_people merges against the question
+                self.people = [p for p in self.people if p != self.person]
+            elif len(self.people) == 1:               # one name in the list = an ordinary single-person question
+                self.person, self.people = self.people[0], []
+            elif self.mode == "gaps":
+                raise ValueError("gaps mode works for one person only")
         if self.mode == "aggregate":
             if not 1 <= len(self.metrics) <= 4:
                 raise ValueError("aggregate mode needs 1 to 4 metrics")

@@ -93,7 +93,7 @@ def variant(spec: QuerySpec, key: str) -> QuerySpec:
     elif key == "who_most":
         if m0 not in PAID or m0 == "distinct_recipients":
             raise ValueError("needs a paid metric")
-        d.update(group_by="person", include_top_ties=True, order="desc", person=None, metrics=[m0])
+        d.update(group_by="person", include_top_ties=True, order="desc", person=None, people=[], metrics=[m0])
     elif key == "total_paid":
         d.update(metrics=["paid_aed"], group_by="none")
     elif key == "avg_gap":

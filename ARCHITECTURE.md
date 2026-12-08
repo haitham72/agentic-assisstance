@@ -7,7 +7,7 @@ A voice-first, bilingual (English / Arabic) assistant and case-management web ap
 ## 1. End-to-End Request Flow
 
 ```
-Voice (mic) ──► POST /api/voice (STT: local mlx-whisper OR cloud Google STT v1) ──► transcript text
+Voice (mic) ──► POST /api/voice (STT: local mlx-whisper OR cloud Google STT v1 / OpenAI transcription, user-selected) ──► transcript text
                                                                                          │
 Question ─────► POST /api/ask ──► LLM fills strict QuerySpec JSON (1 call + <=1 repair)  │
                                        │                                                 │
@@ -48,7 +48,7 @@ Both switches live in the React Settings screen and default to `local` (stored i
 
 | Switch | `local` | `cloud` | Failure / Limit Behavior |
 |---|---|---|---|
-| **Model (`llm`)** | Qwen 3.5 (`qwen3.5-4b` or `qwen/qwen3.5-9b`) in LM Studio (`127.0.0.1:1234/v1`, `seed: 42`, `temperature: 0`, `response_format: json_schema`) | **Codex CLI** (`codex exec --output-schema`, using local ChatGPT CLI login — **never the OpenAI API**) | Cloud has a `12 s` timeout and falls back **once** to `local` (`"fallback": "local"`). Local Instant limit is `8 s` (`+60 ms` per reasoning token). |
+| **Model (`llm`)** | Qwen 3.5 (`qwen3.5-4b` or `qwen/qwen3.5-9b`) in LM Studio (`127.0.0.1:1234/v1`, `seed: 42`, `temperature: 0`, `response_format: json_schema`) | **Codex CLI** (`codex exec --output-schema`, using local ChatGPT CLI login — **never the OpenAI API for the LLM**) | Cloud has a `12 s` timeout and falls back **once** to `local` (`"fallback": "local"`). Local Instant limit is `8 s` (`+60 ms` per reasoning token). |
 | **Audio (`audio_mode`)** | **STT:** `mlx-whisper` (`large-v3-turbo`, domain `initial_prompt`)<br>**TTS:** Kokoro container (`pa-kokoro-tts` on `127.0.0.1:8031`) for EN; macOS `say -v Majed` + `ffmpeg` for AR | **STT:** Google Cloud Speech-to-Text v1 (`en-US` / `ar-AE`, language-scoped `speechContexts`)<br>**TTS:** Google Cloud Text-to-Speech v1 (`GOOGLE_TTS_VOICE_EN/AR`) | Cloud STT (`5 s` limit) falls back to local `mlx-whisper`. TTS (`2 s` limit) returns HTTP `204` on error/timeout and stays silent (**browser `speechSynthesis` is permanently banned**). |
 
 ### Thinking Modes (Local Only)
@@ -82,8 +82,8 @@ Database: `data/assistance.db` (SQLite, git-ignored, deterministically rebuilt b
 
 ## 5. Security & Verification
 
-- **Secrets:** `.env` and `.env.hav` are git-ignored via `.env*`. Keys are read only via `app/settings.py` and never printed or logged.
+- **Secrets:** `.env` and `.env.hav` are git-ignored via `.env*`. Keys are read only via `app/settings.py` (`.env.hav` if present, else `.env`) and never printed or logged.
 - **Golden verification (`golden/`):**
-  - `questions.json` (101 questions), hand-written `oracle.sql` (base tables only) → `expected.json` (51 scored questions), plus held-out `holdout.json` (20 paraphrased questions for G3).
-  - **Measured benchmarks (`qwen/qwen3.5-9b`, Instant, sequential):** **51/51** (0 wrong numbers, ~2.09 s avg across two consecutive identical runs) and **20/20** on G3 holdout (0 wrong numbers, 1.77 s avg); `demo_check.py` **6/6 PASS**.
-  - **Tests:** `uv run pytest -q` (234 tests using isolated temp DBs and fake transports for LLM/STT/TTS).
+  - `questions.json` (109 questions), hand-written `oracle.sql` (base tables only) → `expected.json` (59 scored questions), plus held-out `holdout.json` (20 paraphrased questions for G3).
+  - **Measured benchmarks (`qwen/qwen3.5-9b`, Instant, sequential):** **51/51** on the original 51 scored questions (0 wrong numbers, ~2.09 s avg across two consecutive identical runs) and **20/20** on G3 holdout (0 wrong numbers, 1.77 s avg); `demo_check.py` **6/6 PASS**.
+  - **Tests:** `uv run pytest -q` (300+ tests using isolated temp DBs and fake transports for LLM/STT/TTS).

@@ -29,6 +29,9 @@ EXAMPLES = [
     ("How many widowed applicants had fire cases?", None,
      {"person": None, "metrics": ["distinct_people"], "period": {"mode": "preset", "preset": "all_time"},
       "filters": {"tags": ["widowed", "fire"]}}),
+    ("Compare what Saeed and P017 got in cash and medical in 2025.", None,
+     {"person": None, "people": [{"name": "Saeed"}, {"reference": "P017"}], "metrics": ["paid_aed"],
+      "period": {"mode": "calendar_year", "year": 2025}, "filters": {"category": ["cash", "medical"]}, "group_by": "person"}),
     ("How often has P017 been paid ever?", None,
      {"person": {"reference": "P017"}, "metrics": ["paid_count"], "period": {"mode": "preset", "preset": "all_time"}}),
     ("How much was Layla Hamdan given in total this month?", None,
@@ -90,6 +93,9 @@ def user_message(question, context=None):
     if not context:
         return question
     who = f"{context['person_reference']} ({context['name_en']})" if context.get("person_reference") else "none"
+    group = (context.get("query_spec") or {}).get("people") or []
+    if group:        # a multi-person answer: the follow-up keeps the same people unless it names someone new
+        return f"{question}\n\nContext: previous people = {_j(group)}; previous query = {_j(context['query_spec'])}"
     return f"{question}\n\nContext: previous person = {who}; previous query = {_j(context['query_spec'])}"
 
 
@@ -114,7 +120,7 @@ RULES
 - "this year", "last year", "this month", "last month", "today", "yesterday": ALWAYS use mode preset, never calendar_year, calendar_month or absolute.
 - group_by: "none" (default), "person" (who / top / ranking), "category", "subcategory", "month", "year". "yearly", "by year", "each year" = group_by "year" with all_time (unless a range is given, never this_year). Month and year groups use the metric's own date.
 - Ranking ("who ... most / largest / highest", "top beneficiary", "biggest"): ALWAYS group_by person, order desc, include_top_ties true, the metric asked about, AND the period. "which month/category ... highest/most/lowest": group_by month/category, order desc/asc, include_top_ties true. "Top N" = limit N, no ties. "break down ... by category" uses ["paid_count", "paid_aed"]. "order" sorts by the FIRST METRIC VALUE, not by date. For "per month", "monthly", "each year" breakdowns leave "order" out and never use include_top_ties.
-- filters: category (cash|medical|office), subcategory, status (pending|on_hold|approved|paid|rejected|cancelled), nationality, gender (male|female). Use them for "medical assistance", "office help" / "work support" (= office), "rejected", "on hold", "Egyptian", "women" etc.
+- filters: category (cash|medical|office), subcategory, status (pending|on_hold|approved|paid|rejected|cancelled), nationality, gender (male|female). Use them for "medical assistance", "office help" / "work support" (= office), "rejected", "on hold", "Egyptian", "women" etc. Several categories ("cash and medical") = a list: {{"category":["cash","medical"]}}.
 - limit: 1 to 200 (default 50).
 - compare_to: for "compared with / vs / more than before / than last year": set period to the CURRENT period and compare_to to "same_period_last_year" or "previous_period" (e.g. this month vs last month). Python adds the previous value, difference and percent change.
 - having: for "who has more than / at least / fewer than N ..." add group_by person and having clauses [{{"metric":..., "op":"gt|gte|lt|lte|eq", "value":N}}]; the metric can also be one not listed in metrics (e.g. paid_count with metrics [paid_aed]).
@@ -124,6 +130,7 @@ RULES
 
 PERSON
 - If the user gave an Emirates ID (784-YYYY-NNNNNNN-C) use person.emirates_id. If the user wrote a name, copy it exactly as written into person.name (e.g. {{"name":"Saeed"}}). If they wrote a reference like P017, use person.reference. Never invent a reference. Never pick between people with the same name: Python asks the user.
+- 2-5 named people ("X and Y"): person null, people [{{"name":"X"}},{{"name":"Y"}}]; "compare"/"each"/"vs" = group_by person.
 - "the Sheikh", "we", "us", "the office", "the organisation" mean everyone: "person": null. No person mentioned = "person": null (all people). "person" is always required.
 - Follow-ups ("he", "his", "and last year?", "what about medical only?"): the message ends with a Context line. Reuse its person (as person.reference) and its previous query, changing only what the user mentions. A new name replaces the context person.
 

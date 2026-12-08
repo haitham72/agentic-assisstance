@@ -238,3 +238,7 @@ seed/attachments/grids/
 .DS_Store
 app-web/.verification/
 seed/*.luna_rejected.jsonl
+
+# local mkcert TLS certs (LAN https for phone mic)
+certs/
+*.pem

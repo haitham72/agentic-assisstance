@@ -455,5 +455,88 @@
   "values": [
    0
   ]
+ },
+ "Q102": {
+  "kind": "rows_unordered",
+  "rows": [
+   [
+    "P001",
+    10000
+   ],
+   [
+    "P002",
+    0
+   ]
+  ]
+ },
+ "Q103": {
+  "kind": "value",
+  "values": [
+   19640
+  ]
+ },
+ "Q104": {
+  "kind": "rows_unordered",
+  "rows": [
+   [
+    "P007",
+    3
+   ],
+   [
+    "P008",
+    0
+   ]
+  ]
+ },
+ "Q105": {
+  "kind": "rows_unordered",
+  "rows": [
+   [
+    "cash",
+    7000
+   ],
+   [
+    "medical",
+    27000
+   ],
+   [
+    "office",
+    6000
+   ]
+  ]
+ },
+ "Q106": {
+  "kind": "rows_unordered",
+  "rows": [
+   [
+    "P007",
+    1
+   ],
+   [
+    "P008",
+    1
+   ]
+  ]
+ },
+ "Q107": {
+  "kind": "value",
+  "values": [
+   3000
+  ]
+ },
+ "Q108": {
+  "kind": "value",
+  "values": [
+   9
+  ]
+ },
+ "Q109": {
+  "kind": "rows",
+  "rows": [
+   [
+    "P064",
+    51360
+   ]
+  ]
  }
 }

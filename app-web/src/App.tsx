@@ -31,11 +31,12 @@ function storedPreferences(): Preferences {
       lang: value.lang === 'ar' ? 'ar' : 'en',
       llm: value.llm === 'cloud' ? 'cloud' : 'local',
       audioMode: value.audioMode === 'cloud' ? 'cloud' : 'local',
+      sttProvider: value.sttProvider === 'openai' ? 'openai' : 'google',
       autoReadVoiceAnswers: value.autoReadVoiceAnswers !== false,
       model: typeof value.model === 'string' ? value.model : '',
     };
   } catch {
-    return { role: 'staff', lang: 'en', llm: 'local', audioMode: 'local', autoReadVoiceAnswers: true, model: '' };
+    return { role: 'staff', lang: 'en', llm: 'local', audioMode: 'local', sttProvider: 'google', autoReadVoiceAnswers: true, model: '' };
   }
 }
 

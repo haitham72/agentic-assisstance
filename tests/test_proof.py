@@ -32,7 +32,8 @@ def test_evidence_q001_lists_p001_nine_paid_requests():
     assert created == sorted(created, reverse=True)
     assert set(ev["records"][0]) >= {"reference", "created", "category", "subcategory", "requested_aed", "approved_aed",
                                      "paid_aed", "status", "paid_date", "payment_voucher", "attachments"}
-    assert ev["records"][0]["attachments"] == [] and ev["records"][0]["reference"].startswith("AssistanceReq/")
+    assert ev["records"][0]["reference"].startswith("AssistanceReq/")
+    assert all({"kind", "path", "caption"} == set(a) and a["path"].startswith("tiles/") for x in ev["records"] for a in x["attachments"])
 
 
 def test_evidence_uses_period_filters_and_caps_at_20():

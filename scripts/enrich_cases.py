@@ -109,6 +109,38 @@ def link_attachments(rows, manifest, desc):
     return attachments
 
 
+# A tile may only be spread onto a request whose tags already contain every fact its caption shows.
+TILE_FACTS = [("fractur", "fracture"), ("x-ray", "fracture"), ("cast", "fracture"), ("wheelchair", "mobility_impairment"),
+              ("fire", "fire"), ("smoke", "fire"), ("crash", "accident"), ("accident", "accident")]
+
+
+def spread_attachments(rows, manifest, tags_by_ref, already):
+    """Display-only: give most documented requests (has_documents=1, none attached yet) 2-3 tiles from the
+    manifest case of the same subcategory, keeping only tiles whose caption facts the request's tags confirm.
+    Runs AFTER truths/tags/severity/missing_info, so no count, tag or golden answer can change."""
+    by_sub = {}
+    for t in manifest:
+        subs = t["subcategories"]
+        case = [x for x in manifest if x["case_id"] == t["case_id"]]
+        sub = subs[case.index(t) * len(subs) // len(case)] if len(subs) > 1 else subs[0]   # g01: 3 tiles per request type
+        for s in ([sub] if len(subs) > 1 else subs):
+            by_sub.setdefault(s, []).append(t)
+    out = []
+    for r in sorted(rows, key=lambda r: r["reference"]):
+        if not r["has_documents"] or r["reference"] in already:
+            continue
+        have = tags_by_ref.get(r["reference"], set())
+        ok = [t for t in by_sub.get(r["subcategory"], [])
+              if all(tag in have for word, tag in TILE_FACTS if word in t["caption"].lower())]
+        if not ok:
+            continue
+        rng = random.Random(f"spread-{r['reference']}")
+        for t in sorted(rng.sample(ok, min(len(ok), rng.choice((2, 3)))), key=ok.index):
+            out.append({"id": _uid(f"spread-{r['reference']}-{t['tile']}"), "reference": r["reference"],
+                        "kind": doc_kind(t["caption"]), "path": t["tile"], "caption": t["caption"]})
+    return out
+
+
 CAPTION_FACTS = [("fracture", "fracture"), ("fractured", "fracture"), ("burn", "burn"), ("cancer", "cancer"),
                  ("chemotherapy", "cancer"), ("diabet", "chronic_illness"), ("asthma", "chronic_illness"),
                  ("pregnan", "pregnancy"), ("wheelchair", "mobility_impairment"), ("physiotherapy", "injury")]
@@ -243,5 +275,11 @@ def enrich(rows, people_rows, seed_dir=None):
             r["story"] = template_story(r, h, t, stories, lang)
         else:
             r["story"] = ""
+    if manifest_path.exists():      # after the truth loop: display-only, changes no tag/severity/missing/brief
+        tags_by_ref = {}
+        for ref, tag in tags:
+            tags_by_ref.setdefault(ref, set()).add(tag)
+        attachments = attachments + spread_attachments(rows, json.loads(manifest_path.read_text(encoding="utf-8")),
+                                                       tags_by_ref, set(att_by_ref))
     return {"households": households, "truths": truths, "severities": severities, "missing": missing,
             "tags": tags, "attachments": attachments, "att_by_ref": att_by_ref}

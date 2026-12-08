@@ -13,6 +13,29 @@ import { MockBadge } from './MockBadge';
 const thinkingLabels: Record<Thinking, string> = { instant: 'Instant', medium: 'Medium', high: 'High' };
 const previewCount = 3;
 
+/** Names the answer is about, taken from the structured result (never guessed from the text). */
+function answerNames(data: AssistantTurn['result']['data']): string[] {
+  const steps = data.steps;
+  const names = [steps?.person?.name_en, ...(steps?.people ?? []).map(p => p.name_en),
+    ...(data.evidence?.records ?? []).flatMap(r => [r.name_en, r.name_ar]),
+    ...(data.candidates ?? []).map(c => c.name_en)];
+  if (steps?.query_spec?.group_by === 'person') names.push(...(steps.rows ?? []).map(r => String(r[1] ?? "")));
+  return [...new Set(names.filter((n): n is string => typeof n === 'string' && n.trim().length > 2))]
+    .sort((a, b) => b.length - a.length);
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Bold the names, keep ISO dates on one line. */
+function rich(text: string, names: string[]) {
+  // Whole names only: "حمد المنصوري" must not be bolded inside "أحمد المنصوري".
+  const named = names.map(n => `|(?<![\\p{L}\\p{M}\\p{N}])${escapeRe(n)}(?![\\p{L}\\p{M}\\p{N}])`).join('');
+  const pattern = new RegExp(`(\\b\\d{4}-\\d{2}-\\d{2}\\b${named})`, 'gu');
+  return text.split(pattern).map((part, index) => index % 2 === 0 ? part
+    : /^\d{4}-\d{2}-\d{2}$/.test(part) ? <bdi className="answer-date" key={index}>{part}</bdi>
+      : <strong className="answer-name" key={index}><bdi>{part}</bdi></strong>);
+}
+
 export function AssistantAnswer({ turn, lang, role, active, choose, followUp, isSpeaking, playAnswer, stopSpeech, open }: {
   turn: AssistantTurn;
   lang: Language;
@@ -37,9 +60,12 @@ export function AssistantAnswer({ turn, lang, role, active, choose, followUp, is
   } : null);
   const evidence = answer.evidence;
   const records = evidence?.records ?? [];
-  const message = answered || clarify ? answer.answer : answer.status === 'not_found'
+  const message = answered || clarify || answer.status === 'chat' ? answer.answer : answer.status === 'not_found'
     ? t('I couldn’t find a matching beneficiary.') : answer.status === 'unsupported'
       ? t('I can’t answer that question with the available records.') : t('I couldn’t complete the request. Please try again.');
+  const [headline, ...rest] = message.split('\n');
+  const details = rest.join('\n').trim();
+  const names = answerNames(answer);
   const actualThinking = answer.thinking;
   const mode = actualThinking === 'instant' || actualThinking === 'medium' || actualThinking === 'high' ? actualThinking : turn.thinking;
   const total = answer.timing_ms?.total;
@@ -62,10 +88,8 @@ export function AssistantAnswer({ turn, lang, role, active, choose, followUp, is
             {isSpeaking ? <Square size={16} fill="currentColor" /> : <Volume2 size={19} />}
           </button>}
         </div>
-        <p className={answered ? 'answer-headline' : 'answer-message'} dir="auto">
-          {message.split(/(\b\d{4}-\d{2}-\d{2}\b)/).map((part, index) =>
-            index % 2 ? <bdi className="answer-date" key={index}>{part}</bdi> : part)}
-        </p>
+        <p className={answered ? 'answer-headline' : 'answer-message'} dir="auto">{rich(headline, names)}</p>
+        {!!details && <p className="answer-details" dir="auto">{rich(details, names)}</p>}
         {interpretation && <p className="answer-interpretation">
           {t('Interpreted as:')}{' '}
           <bdi>{t(interpretation.subject)}</bdi>{' · '}
