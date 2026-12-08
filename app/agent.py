@@ -395,8 +395,23 @@ def _json_safe(params):
 # A follow-up points back: a pronoun, a follow-up opener, or the previous person's name/reference.
 _BACK_EN = re.compile(r"\b(he|she|him|her|his|hers|they|them|their|theirs|same|also|too|again|instead)\b"
                       r"|^\W*(and|what about|how about|then|only|but|what if)\b", re.I)
+_AR_POINTERS = ("عليه", "عليها", "عليهم", "لديه", "لديها", "لديهم", "له", "لها", "لهم", "منه", "منها", "عنه", "عنها",
+                "إليه", "إليها", "اليه", "اليها")
+# A subjectless "he/she received/got/asked" ("كم استلم هذا العام؟") points back, unless a subject is named
+# ("ماذا عن أكثر شخص استلم؟", "كم استلم المستفيدون").
+_AR_HIDDEN = re.compile(r"(^|\s)(استلم|استلمت|حصل|حصلت|أخذ|اخذ|أخذت|اخذت|طلب|طلبت)"
+                        r"(\s+(هذا|هذه|في|خلال|منذ|الشهر|العام|السنة|اليوم|منحة|منح|على|عليها|عليه)|\s*[؟?.!،]?\s*$)")
+_AR_SUBJECT = re.compile(r"(^|\s)(من|أكثر|اكثر|أقل|اقل|أي|اي|كل|جميع)(\s|$)|مستفيد|شخص|أشخاص|اشخاص|الناس|الجميع")
 _BACK_AR = re.compile(r"(^|\s)(هو|هي|له|لها|لهم|نفس|أيضا|أيضاً)(\s|[؟?.!،]|$)|ماذا عن|^\W*و"
                       r"|[\u0621-\u064a]{2,}(ه|ها|هم)(\s|[؟?.!،]|$)")
+
+
+def _points_back(question):
+    """The question refers to someone already mentioned: he/she/his/they, an Arabic pointer word (عليها، لديه)
+    or a subjectless Arabic verb (كم استلم هذا العام؟)."""
+    words = set(re.findall(r"[\u0600-\u06ff]+", question))
+    return bool(_PRONOUN.search(question) or words & set(_AR_POINTERS)
+                or (_AR_HIDDEN.search(question) and not _AR_SUBJECT.search(question)))
 
 
 def is_follow_up(question, context):
@@ -404,7 +419,7 @@ def is_follow_up(question, context):
     fresh question ("how many divorced women") can never inherit the previous person, filters or period."""
     if not context:
         return False
-    if _BACK_EN.search(question) or _BACK_AR.search(question):
+    if _BACK_EN.search(question) or _BACK_AR.search(question) or _points_back(question):
         return True
     q = question.lower()
     ref = (context.get("person_reference") or "").lower()
@@ -618,6 +633,7 @@ _SLOT_WORDS = (_NOT_NAME | _COMMON | {"amount", "amounts", "over", "under", "fro
     "نساء", "رجال", "ذكور", "اناث", "سيدات", "ارامل", "ارمله", "شهر", "سنه", "اسبوع", "يوم", "اليوم", "امس",
     "على", "في", "من", "عن", "الى", "مع", "او", "كم", "ماذا", "هل", "لكل", "حسب", "عدد", "مبلغ", "كل", "جميع",
     "حصل", "حصلت", "حصلن", "استلم", "استلمت", "اللواتي", "الذين", "التي", "الذي"}
+    | {people.norm(w) for w in _AR_POINTERS}
     | {w for t in _TAGS for w in t.split("_")}
     | {w for sub in ("family_support", "rent", "school_fees", "debt", "emergency", "treatment", "medication",
                      "surgery", "rehabilitation", "equipment", "small_business_supplies", "training", "workspace")
@@ -676,6 +692,10 @@ _COMBINED = re.compile(r"\b(together|combined|altogether|in total|total of|sum o
 _BREAKDOWN = re.compile(r"\b(by|per|each)\s+(category|categories|subcategory|type|month|year|quarter|status|tag)\b|حسب|لكل", re.I)
 _EVERYONE = re.compile(r"\b(everyone|everybody|overall|in general|all (beneficiaries|people|recipients|of them))\b"
                        r"|الجميع|الكل|جميع المستفيدين", re.I)
+# A full question of its own ("And how many grants were paid this year?", "And who received the most?"): the
+# previous person is NOT forced back in; the model still sees the context and decides.
+_STANDALONE = re.compile(r"\b(how many|how much|who|whom|which|show|list|top|most|least|highest|lowest|total|count)\b"
+                         r"|(^|[\sو])(كم|من|أي|اي|أكثر|اكثر|أقل|اقل|أعلى|اعلى|اعرض|أعرض)(\s|$)", re.I)
 _PRONOUN = re.compile(r"\b(he|him|his|she|her|hers|they|them|their)\b|(^|\s)(هو|هي|له|لها)(\s|[؟?.!،]|$)", re.I)
 
 
@@ -709,7 +729,8 @@ def _ground_people(question, spec, follow_up=False, from_people=True, context=No
         spec = spec.model_copy(update={"person": None if _only_slot_words(spec.person) else spec.person,
                                        "people": [p for p in spec.people if not _only_slot_words(p)]})
     if (follow_up and context and spec.person is None and not spec.people and not names
-            and spec.group_by != "person" and not _EVERYONE.search(question)):
+            and spec.group_by != "person" and not _EVERYONE.search(question)
+            and (_points_back(question) or not _STANDALONE.search(question))):
         # A follow-up that names nobody ("and for medical only?") keeps the previous person or group; the model
         # sometimes drops them, which would silently widen the answer to everyone.
         prev = context.get("query_spec") or {}
