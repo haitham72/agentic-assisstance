@@ -74,7 +74,6 @@ GOOGLE_TTS_VOICE_AR=ar-XA-Wavenet-A
 # STT_MODEL=mlx-community/whisper-small
 ```
 
-> **Security:** Never commit `.env*` files or print API keys in terminal logs.
 
 ---
 

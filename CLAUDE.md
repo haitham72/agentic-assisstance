@@ -17,7 +17,7 @@ A bilingual (English / Arabic) voice-first assistant and case-management app ove
 - **Audio Cloud = Google Cloud STT v1 & TTS v1**, plus OpenAI transcription (`gpt-4o-mini-transcribe`) as a user-selectable cloud **STT-only** provider (`stt_provider`). Never loop live Google/OpenAI API calls in tests (1 EN + 1 AR live check max; use fake transports in pytest).
 - **Audio playback:** **Never use browser `window.speechSynthesis`.** Only auto-speak voice-initiated questions, using `answer.spoken_summary`.
 - **Sequential benchmarks only:** Never run overlapping LM Studio benchmark runs; gate passes require two consecutive identical sequential runs with 0 wrong numbers.
-- **Never read, print, or commit `.env*`.** Never touch HAV containers or ports `8000`, `8001`, `5173`, `5180`, `5433`, `5434`, `8010`, `8021`.
+- Never touch HAV containers or ports `8000`, `8001`, `5173`, `5180`, `5433`, `5434`, `8010`, `8021`.
 - **Synthetic data only.** Gender, nationality, religion, and language are never inputs to severity or pre-check scoring.
 - **Failure fix ladder:** First a general prompt rule/example in `app/prompt.py` (`prompt_tokens() <= 3500`), then generalize an existing primitive, then a new primitive. Never write question-specific handlers. Log changes in `reports/LOG.md`.
 
