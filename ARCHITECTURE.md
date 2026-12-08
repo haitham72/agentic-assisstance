@@ -37,7 +37,7 @@ Voice reply ──► POST /api/tts (spoken_summary -> local Kokoro/say OR cloud
 2. **Single source of truth for definitions:**
    - Metrics (`23` metrics, including `paid_count`, `paid_aed`, `net_paid_aed`, `distinct_recipients`, `distinct_people`, `avg_gap_days`, `approval_rate_pct`, `first_paid_date`, `last_paid_date`): `app/metrics.py`.
    - Date ranges & comparison windows: `app/dates.py` (uses configured `as_of`, `2026-12-07 23:59:59` Dubai time in tests; half-open `[start, end)` intervals; never SQLite `'now'`).
-3. **Strict query cap:** At most `2` data SQL calls per question (person lookup + query, or 1 repair), enforced by `agent._Run`. Evidence (`compiler.run_evidence`) runs separately outside the cap.
+3. **Strict query cap:** At most `2` data SQL calls per question (person lookup + query, or 1 repair), enforced by `agent._Run` **per question**: an `adaptive` retry continues the same budget (`_Run(thinking, sql_used)`), so the reported `sql_calls` is the true total. Evidence (`compiler.run_evidence`) runs separately outside the cap; the name spelling list (`people.directory()`) is loaded at server startup, not inside a question.
 4. **Honest escape & interpretation check:** When a question cannot be expressed in `QuerySpec`, the model emits `mode: "unsupported"` rather than guessing. Every answer returns `steps` (`person`, `query_spec`, `resolved_period`, `sql`, `rows`) so the UI shows an **Interpreted as** caption for transparency.
 
 ---
@@ -52,7 +52,7 @@ Both switches live in the React Settings screen and default to `local` (stored i
 | **Audio (`audio_mode`)** | **STT:** `mlx-whisper` (`large-v3-turbo`, domain `initial_prompt`)<br>**TTS:** Kokoro container (`pa-kokoro-tts` on `127.0.0.1:8031`) for EN; macOS `say -v Majed` + `ffmpeg` for AR | **STT:** Google Cloud Speech-to-Text v1 (`en-US` / `ar-AE`, language-scoped `speechContexts`)<br>**TTS:** Google Cloud Text-to-Speech v1 (`GOOGLE_TTS_VOICE_EN/AR`) | Cloud STT (`5 s` limit) falls back to local `mlx-whisper`. TTS (`2 s` limit) returns HTTP `204` on error/timeout and stays silent (**browser `speechSynthesis` is permanently banned**). |
 
 ### Thinking Modes (Local Only)
-- Defined in `app/llm.py` (`THINKING_BUDGETS`): `instant` (`0`), `medium` (`200`), `high` (`500`), plus internal `adaptive` for benchmarks.
+- Defined in `app/llm.py` (`THINKING_BUDGETS`): `instant` (`0`), `medium` (`200`), `high` (`500`), plus internal `adaptive` for benchmarks (no-thinking first; retries with `medium` only if flagged and SQL budget remains, else keeps the first answer).
 - `medium` / `high` stream reasoning up to the token budget, abort, and make one no-thinking structured completion carrying those notes.
 - Voice answers only auto-speak when the question came from the mic (and Settings **"Auto-read voice answers"** is on), speaking only `spoken_summary` (one short sentence, `<= 20` words).
 
