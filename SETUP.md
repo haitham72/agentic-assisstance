@@ -106,9 +106,15 @@ Confirm `"ok": true` and `"warm": true`.
 ### D. React Frontend (`:5190`)
 In a second terminal:
 ```bash
-cd app-web && npm run dev -- --port 5190
+cd app-web && npm run dev -- --host 0.0.0.0 --port 5190
 ```
 Open **`http://127.0.0.1:5190`** in Chrome. For the mobile pitch view, open Chrome DevTools (`Cmd+Opt+I`) → Toggle Device Toolbar (`Cmd+Shift+M`) → **iPhone 14 Pro Max**.
+
+### E. Viewing on Your Phone (Same Wi-Fi)
+`./start.sh` binds Vite to `0.0.0.0:5190` and prints your local Wi-Fi URL on startup (or check it anytime with `ipconfig getifaddr en0`).
+1. Connect your phone to the same Wi-Fi and open **`http://<wifi-ip>:5190`** (e.g. `http://192.168.1.59:5190`).
+2. On iPhone Safari, tap **Share → Add to Home Screen** to launch it full-screen like a native app.
+3. **Important mobile limitation (HTTP mic block):** Mobile browsers block microphone access (`getUserMedia`) over plain `http://192.168.x.x` (HTTPS or `localhost` is required). Browsing, charts, documents, evidence, and typed questions all work on the phone, while **live voice recording should be demoed on the laptop (`http://127.0.0.1:5190`)** unless you put `:5190` behind an HTTPS tunnel (`cloudflared tunnel --url http://127.0.0.1:5190`).
 
 ---
 

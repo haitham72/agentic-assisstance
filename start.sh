@@ -105,8 +105,8 @@ fi
 if curl -sf --max-time 2 "http://127.0.0.1:5190" >/dev/null 2>&1; then
   echo "==> Frontend UI already running on :5190"
 else
-  echo "==> Starting React UI on http://127.0.0.1:5190 ..."
-  npm --prefix app-web run dev -- --host 127.0.0.1 --port 5190 &
+  echo "==> Starting React UI on http://0.0.0.0:5190 ..."
+  npm --prefix app-web run dev -- --host 0.0.0.0 --port 5190 &
   PIDS+=($!)
 fi
 
@@ -130,11 +130,16 @@ if [[ "$DO_CHECK" -eq 1 ]]; then
   uv run python scripts/demo_check.py --model qwen/qwen3.5-9b
 fi
 
+LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
+
 echo ""
 echo "============================================================"
 echo " People Assistance is running!"
-echo "   App UI:      http://127.0.0.1:5190"
-echo "   Backend API: http://127.0.0.1:8765/api/health"
+echo "   App UI (laptop): http://127.0.0.1:5190"
+if [[ -n "$LAN_IP" ]]; then
+  echo "   App UI (phone):  http://${LAN_IP}:5190  (same Wi-Fi; mic blocked on HTTP — demo voice on laptop)"
+fi
+echo "   Backend API:     http://127.0.0.1:8765/api/health"
 echo "   Press Ctrl+C to stop services started by this script."
 echo "============================================================"
 echo ""
