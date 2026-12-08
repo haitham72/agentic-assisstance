@@ -44,7 +44,7 @@ Returns an **AskResult**. `reasoning_tokens` is how many reasoning tokens were a
 ```
 - `status` is one of:
   - `answer`
-  - `clarify` (the name matched more than one person, or matched nobody but sounds like someone: "I couldn't find 'Roshet'. Did you mean one of these?" with sound-alike `candidates`; choosing one works the same way)
+  - `clarify` (the name matched more than one person, or matched nobody but sounds like someone: "I couldn't find 'Roshet'. Did you mean one of these?" with sound-alike `candidates`; choosing one works the same way). A misheard FULL name that fits exactly one person (first + family name, e.g. "roshet al ketbe") is answered directly, but the answer starts with "Closest match: 'roshet al ketbe' = Rashid Al Ketbi (P013)." (spoken too) and `steps.person_match` lists `[{"said", "person_reference"}]`. Two people with the same name always get a clarify
   - `not_found` (no person matched)
   - `unsupported` (the question can't be expressed yet)
   - `chat` (greeting / thanks / small talk only: a short help reply in the question's language, no LLM call, no SQL; `spoken_summary` set)

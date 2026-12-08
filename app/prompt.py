@@ -71,9 +71,9 @@ EXAMPLES = [
      {"person": None, "metrics": ["request_count"], "group_by": "person", "order": "desc", "limit": 5,
       "period": {"mode": "relative", "amount": 6, "unit": "months", "alignment": "completed"}}),
     ("And in 2024 instead?",
-     'previous person = P027 (Rashid Al Ketbi); previous query = {"person": {"reference": "P027"}, '
+     'previous person = P013 (Rashid Al Ketbi); previous query = {"person": {"reference": "P013"}, '
      '"metrics": ["paid_aed"], "filters": {"category": "medical"}, "period": {"mode": "preset", "preset": "last_year"}}',
-     {"person": {"reference": "P027"}, "metrics": ["paid_aed"], "filters": {"category": "medical"},
+     {"person": {"reference": "P013"}, "metrics": ["paid_aed"], "filters": {"category": "medical"},
       "period": {"mode": "calendar_year", "year": 2024}}),
 ]
 

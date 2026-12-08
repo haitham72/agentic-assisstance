@@ -605,20 +605,43 @@ _NOT_NAME = {"who", "whom", "whose", "what", "which", "when", "where", "how", "m
 
 
 _COMMON = {"their", "there", "them", "they", "these", "those", "then", "than", "the", "العام", "الشهر", "هذا", "هذه"}
-_name_words = None
+# Typed slots: a word that belongs to ANOTHER slot (category, status, tag, gender, time, amount words) is never a
+# person, whatever the model put in the person/people field. Matched on normalized words.
+from app.case_truth import TAGS as _TAGS          # noqa: E402
+_SLOT_WORDS = (_NOT_NAME | _COMMON | {"amount", "amounts", "over", "under", "from", "since", "until", "between",
+    "cash", "medical", "office", "work", "help", "aid", "assistance", "support", "money", "grant", "grants",
+    "request", "requests", "application", "applications", "pending", "approved", "rejected", "cancelled", "hold",
+    "male", "males", "female", "females", "men", "man", "women", "woman", "ladies", "widow", "widows", "widowers",
+    "today", "yesterday", "week", "weeks", "months", "years", "quarter", "last", "next", "ago", "days", "day",
+    "category", "categories", "status", "average", "count", "number",
+    "نقدية", "نقدي", "طبية", "طبي", "مكتب", "مساعدة", "مساعدات", "منحة", "منح", "دعم", "طلب", "طلبات",
+    "نساء", "رجال", "ذكور", "اناث", "سيدات", "ارامل", "ارمله", "شهر", "سنه", "اسبوع", "يوم", "اليوم", "امس",
+    "على", "في", "من", "عن", "الى", "مع", "او", "كم", "ماذا", "هل", "لكل", "حسب", "عدد", "مبلغ", "كل", "جميع",
+    "حصل", "حصلت", "حصلن", "استلم", "استلمت", "اللواتي", "الذين", "التي", "الذي"}
+    | {w for t in _TAGS for w in t.split("_")}
+    | {w for sub in ("family_support", "rent", "school_fees", "debt", "emergency", "treatment", "medication",
+                     "surgery", "rehabilitation", "equipment", "small_business_supplies", "training", "workspace")
+       for w in sub.split("_")})
+
+
+def _slot_word(w):
+    return people.norm(w) in _SLOT_WORDS or w.lower() in _SLOT_WORDS
+
+
+def _only_slot_words(p):
+    """A PersonName made only of other slots' words ("medical", "women", "this month") is not a person."""
+    words = [w for w in p.name.split() if people.norm(w) not in people.NAME_STOP] if hasattr(p, "name") else []
+    return bool(words) and all(_slot_word(w) for w in words)
 
 
 def _question_names(question):
     """Words of the question that are (or sound like) a beneficiary's name, plus P-references / Emirates IDs.
     Empty = the question names nobody, so any person the model added is invented."""
-    global _name_words
-    if _name_words is None:
-        _name_words = {w for _, en, ar in people.directory() for w in f"{en} {ar}".lower().split()
-                       if w not in people.NAME_STOP and len(w) > 2}
+    known = {w for _, _, _, every in people._index()[0] for w in every if len(w) > 2}
     q = question.lower()
     found = re.findall(r"\bp\d{3}\b|784-\d{4}-\d{7}-\d", q)
-    for w in re.findall(r"[a-z0-9]+|[\u0600-\u06ff]+", q):
-        if len(w) > 2 and w not in _COMMON and w not in _NOT_NAME and any(people.similar(w, n) for n in _name_words):
+    for w in people.name_words(" ".join(re.findall(r"[a-z0-9]+|[\u0600-\u06ff]+", q))):
+        if len(w) > 2 and not _slot_word(w) and any(people.similar(w, n) for n in known):
             found.append(w)
     return found
 
@@ -630,18 +653,18 @@ def _grounded(p, question):
         return re.search(rf"\b{re.escape(p.reference.lower())}\b", q) is not None
     if hasattr(p, "emirates_id"):
         return p.emirates_id in question
-    if any(t in _NOT_NAME for t in p.name.lower().split()):
+    if any(t in _NOT_NAME for t in p.name.lower().split()) or _only_slot_words(p):
         return False
     # Whole words or sound-alikes (Roshet ~ Rashed); never a substring (Ali in "qualify").
-    words = set(re.findall(r"[a-z0-9]+|[\u0600-\u06ff]+", q))
-    tokens = [t for t in p.name.lower().split() if len(t) > 2 and t not in people.NAME_STOP]
+    words = set(people.name_words(" ".join(re.findall(r"[a-z0-9]+|[\u0600-\u06ff]+", q))))
+    tokens = [t for t in people.name_words(p.name) if len(t) > 2]
     if any(people.similar(t, w) for t in tokens for w in words):
         return True
     if _ARABIC_RE.search(question) and not _ARABIC_RE.search(p.name):
         # Arabic question, English name (the model transliterated): look for that person's Arabic name instead.
         try:
-            ar = {w for _, en, a in people.directory() if any(t in en.lower().split() for t in tokens)
-                  for w in a.split() if len(w) > 2 and w not in people.NAME_STOP}
+            ar = {w for _, en, a in people.directory() if any(t in people.name_words(en) for t in tokens)
+                  for w in people.name_words(a) if len(w) > 2}
         except Exception:
             return True                     # cannot check: let the lookup decide
         return bool(ar & words)
@@ -651,6 +674,8 @@ def _grounded(p, question):
 _ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
 _COMBINED = re.compile(r"\b(together|combined|altogether|in total|total of|sum of)\b|معا|معاً|مجموع|إجمالي|بالمجموع", re.I)
 _BREAKDOWN = re.compile(r"\b(by|per|each)\s+(category|categories|subcategory|type|month|year|quarter|status|tag)\b|حسب|لكل", re.I)
+_EVERYONE = re.compile(r"\b(everyone|everybody|overall|in general|all (beneficiaries|people|recipients|of them))\b"
+                       r"|الجميع|الكل|جميع المستفيدين", re.I)
 _PRONOUN = re.compile(r"\b(he|him|his|she|her|hers|they|them|their)\b|(^|\s)(هو|هي|له|لها)(\s|[؟?.!،]|$)", re.I)
 
 
@@ -680,6 +705,23 @@ def _ground_people(question, spec, follow_up=False, from_people=True, context=No
         names = _question_names(question)
     except Exception:
         return spec                          # cannot read the name list: change nothing
+    if _only_slot_words(spec.person) or any(_only_slot_words(p) for p in spec.people):   # typed-slot guard
+        spec = spec.model_copy(update={"person": None if _only_slot_words(spec.person) else spec.person,
+                                       "people": [p for p in spec.people if not _only_slot_words(p)]})
+    if (follow_up and context and spec.person is None and not spec.people and not names
+            and spec.group_by != "person" and not _EVERYONE.search(question)):
+        # A follow-up that names nobody ("and for medical only?") keeps the previous person or group; the model
+        # sometimes drops them, which would silently widen the answer to everyone.
+        prev = context.get("query_spec") or {}
+        group = prev.get("people") or []
+        if len(group) > 1:
+            d = spec.model_dump(mode="json")
+            d["people"] = group
+            if d["group_by"] == "none":
+                d["group_by"] = prev.get("group_by", "none")       # same shape as before: per person or combined
+            return QuerySpec.model_validate(d)
+        if context.get("person_reference"):
+            return spec.model_copy(update={"person": PersonRef(reference=context["person_reference"])})
     if not spec.people:
         if (spec.person is not None and from_people and not follow_up and not names
                 and not _grounded(spec.person, question)):
@@ -744,41 +786,56 @@ def _ask_once(session_id, question, thinking, model, complete):
     person_row = None
     if spec.people:
         return _resolve_people(run, sess, spec, model, thinking, spoken_ar, steps, session_id)
+    auto = None
     if spec.person is not None:
         try:
-            found = run.sql(people.find_people, spec.person)
+            [(kind, found)] = run.sql(people.lookup_many, [spec.person])     # names matched in Python, ONE query
         except Exception as e:
             return run.error("person", f"{type(e).__name__}: {e}", steps)
+        who = _who(spec.person)
+        pending = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar}
         if not found:
-            who = _who(spec.person)
-            close = _did_you_mean(run, spec.person, question)
+            close = _did_you_mean(run, question)
             if close:
-                sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar}
+                sess["pending"] = pending
                 return run.result("clarify", f"I couldn't find '{who}'. Did you mean one of these?",
                                   candidates=[_public(p) for p in close], steps=steps)
             return run.result("not_found", f"I couldn't find anyone matching '{who}'.", steps=steps)
+        if kind == "suggest":
+            sess["pending"] = pending
+            return run.result("clarify", f"I couldn't find '{who}'. Did you mean one of these?",
+                              candidates=[_public(p) for p in found], steps=steps)
         if len(found) > 1:
-            sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar}
-            who = _who(spec.person)
+            sess["pending"] = pending
             return run.result("clarify", f"I found {len(found)} people matching '{who}'. Which one?",
                               candidates=[_public(p) for p in found], steps=steps)
         person_row = found[0]
         steps["person"] = _person_step(person_row)
+        auto = [(who, person_row)] if kind == "auto" else None
     result = _execute(run, spec, person_row, steps, spoken_ar=spoken_ar)
     if result.status == "answer":
+        _note_matches(result, auto, spoken_ar)
         _remember(session_id, spec, person_row)
     return result
 
 
-def _did_you_mean(run, person, question=""):
-    """Nobody matched a name: offer people whose name sounds like the model's spelling, else like the name
-    words of the question itself (one SQL call, within the cap)."""
-    if not hasattr(person, "name"):
-        return []
+def _note_matches(result, matches, ar):
+    """A misheard full name was matched automatically: say so, so a wrong match is never silent."""
+    if not matches:
+        return
+    said = "; ".join(f"'{w}' = {r['name_en']} ({r['person_reference']})" for w, r in matches)
+    result.answer = f"Closest match: {said}.\n{result.answer}"
+    names = "، ".join((r["name_ar"] or r["name_en"]) if ar else r["name_en"] for _, r in matches)
+    if result.spoken_summary:
+        result.spoken_summary = (f"أقرب اسم: {names}. " if ar else f"Closest match: {names}. ") + result.spoken_summary
+    result.steps["person_match"] = [{"said": w, "person_reference": r["person_reference"]} for w, r in matches]
+
+
+def _did_you_mean(run, question):
+    """The model's spelling matched nobody: offer people whose name sounds like a name word of the QUESTION
+    itself (the 2nd and last SQL call; it can only lead to a clarify)."""
     try:
-        refs = people.suggest(person.name)
-        if not refs:
-            refs = list(dict.fromkeys(r for w in _question_names(question) for r in people.suggest(w)))[:5]
+        refs = list(dict.fromkeys(r for w in _question_names(question) for r in people.suggest(w)))[:5]
         return run.sql(people.find_by_references, refs) if refs else []
     except Exception:
         return []
@@ -787,17 +844,18 @@ def _did_you_mean(run, person, question=""):
 def _resolve_people(run, sess, spec, model, thinking, spoken_ar, steps, session_id):
     """spec.people: ONE lookup for all names, then not_found / clarify (first ambiguous name) / answer."""
     try:
-        found = run.sql(people.find_many, spec.people)
+        looked = run.sql(people.lookup_many, spec.people)          # names matched in Python, ONE query
     except Exception as e:
         return run.error("person", f"{type(e).__name__}: {e}", steps)
-    for i, (p, hits) in enumerate(zip(spec.people, found)):
+    found = [hits for _, hits in looked]
+    for i, (p, (kind, hits)) in enumerate(zip(spec.people, looked)):
         if not hits:
-            close = _did_you_mean(run, p)
-            if close:
-                sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar, "people_index": i}
-                return run.result("clarify", f"I couldn't find '{_who(p)}'. Did you mean one of these?",
-                                  candidates=[_public(h) for h in close], steps=steps)
             return run.result("not_found", f"I couldn't find anyone matching '{_who(p)}'.", steps=steps)
+        if kind == "suggest":
+            sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar, "people_index": i}
+            return run.result("clarify", f"I couldn't find '{_who(p)}'. Did you mean one of these?",
+                              candidates=[_public(h) for h in hits], steps=steps)
+    auto = [(_who(p), hits[0]) for p, (kind, hits) in zip(spec.people, looked) if kind == "auto"]
     for i, (p, hits) in enumerate(zip(spec.people, found)):
         if len(hits) > 1:
             sess["pending"] = {"spec": spec, "model": model, "thinking": thinking, "spoken_ar": spoken_ar, "people_index": i}
@@ -814,6 +872,7 @@ def _resolve_people(run, sess, spec, model, thinking, spoken_ar, steps, session_
     result = _execute(run, spec, group, steps, spoken_ar=spoken_ar)
     if result.status == "answer":
         sess["pending"] = None
+        _note_matches(result, auto, spoken_ar)
         _remember(session_id, spec, group)
     return result
 

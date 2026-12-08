@@ -451,17 +451,17 @@ def test_name_grounding_is_whole_word_sound_alike_and_reads_arabic():
 
 def test_misheard_name_offers_did_you_mean_then_choose():
     from app import people
-    assert people.sound_key("roshet") == people.sound_key("Rashed") == people.sound_key("rashid") == "rsht"
+    assert people.sound_key("roshet") == people.sound_key("Rashed") == people.sound_key("rashid") == "rst"
     assert people.sound_key("Mohammed") == people.sound_key("muhammad")
     f = canned(J(person={"name": "Roshet"}, metrics=["paid_count"]))
     r = agent.ask("s", "how many grants did we give roshet", False, "fake-model", complete=f)
-    assert r.status == "clarify" and "Did you mean" in r.answer and r.sql_calls == 2
+    assert r.status == "clarify" and "Did you mean" in r.answer and r.sql_calls == 1   # names matched in Python, 1 query
     assert r.candidates and all(c["name_en"].startswith("Rashid") for c in r.candidates)
     r2 = agent.choose("s", r.candidates[0]["person_reference"])
     assert r2.status == "answer" and r2.steps["person"]["person_reference"] == r.candidates[0]["person_reference"]
     f = canned(J(people=[{"reference": "P001"}, {"name": "Roshet"}], metrics=["paid_aed"]))
     r = agent.ask("t", "P001 and roshet", False, "fake-model", complete=f)
-    assert r.status == "clarify" and "Did you mean" in r.answer and r.sql_calls == 2
+    assert r.status == "clarify" and "Did you mean" in r.answer and r.sql_calls == 1   # names matched in Python, 1 query
     f = canned(J(person={"name": "Zzyzx Qwerty"}, metrics=["paid_count"]))
     assert agent.ask("u", "how much did zzyzx qwerty get", False, "fake-model", complete=f).status == "not_found"
 
@@ -529,8 +529,39 @@ def test_did_you_mean_weights_first_name_and_tolerates_one_sound():
     names = {r: en for r, en, _ in people.directory()}
     assert [names[r] for r in people.suggest("Roshan")] == ["Rashid Al Ketbi", "Rashid Al Muhairi", "Rashid Al Muhairi"]
     assert names[people.suggest("Khaled")[0]] == "Khalid Al Suwaidi"          # first-name match ranks first
-    for word in ("much", "month", "most", "amount", "over", "from"):          # common words never sound like a name
-        assert not any(people.similar(word, w) for _, en, ar in people.directory() for w in f"{en} {ar}".lower().split())
+    for word in ("much", "month", "most", "amount", "over", "from", "there", "behind", "qualify", "على"):
+        assert agent._question_names(f"how {word} this year") == []           # common words never count as a name
     f = canned(J(person={"name": "Roshan"}, metrics=["paid_count"]))
     r = agent.ask("s", "how many grants did we give roshan", False, "fake-model", complete=f)
     assert r.status == "clarify" and {c["name_en"] for c in r.candidates} == {"Rashid Al Ketbi", "Rashid Al Muhairi"}
+
+
+def test_follow_up_naming_nobody_keeps_the_previous_group_or_person():
+    f = canned(J(people=[{"reference": "P001"}, {"reference": "P002"}], metrics=["paid_aed"], period=Y2025))
+    agent.ask("s", "Compare what P001 and P002 got in 2025", False, "fake-model", complete=f)
+    med = lambda: canned(J(metrics=["paid_aed"], period=Y2025, filters={"category": "medical"}))  # model dropped them
+    r = agent.ask("s", "what about medical only?", False, "fake-model", complete=med())
+    assert [p["person_reference"] for p in r.steps["people"]] == ["P001", "P002"]
+    r = agent.ask("s", "what about everyone?", False, "fake-model", complete=med())         # explicit widening
+    assert not r.steps.get("people") and r.steps["person"] is None
+    agent.ask("t", "How much did P001 get in 2025?", False, "fake-model",
+              complete=canned(J(person={"reference": "P001"}, metrics=["paid_aed"], period=Y2025)))
+    r = agent.ask("t", "and for medical only?", False, "fake-model", complete=med())
+    assert r.steps["person"]["person_reference"] == "P001"
+
+
+def test_slot_words_are_never_a_person():
+    for name in ("medical", "women", "this month", "نساء"):
+        f = canned(J(person={"name": name}, metrics=["paid_count"]))
+        r = agent.ask("s", f"how many grants for {name}", False, "fake-model", complete=f)
+        assert r.status == "answer" and r.steps["person"] is None
+
+
+def test_misheard_full_name_is_auto_matched_with_a_note():
+    f = canned(J(person={"name": "Roshet Al Ketbe"}, metrics=["paid_count"]))
+    r = agent.ask("s", "how many grants did roshet al ketbe get", False, "fake-model", complete=f)
+    assert r.status == "answer" and r.steps["person"]["person_reference"] == "P013" and r.sql_calls == 2
+    assert r.answer.startswith("Closest match: 'Roshet Al Ketbe' = Rashid Al Ketbi (P013).")
+    assert r.spoken_summary.startswith("Closest match: Rashid Al Ketbi.")
+    f = canned(J(person={"name": "Rashed Al Muhairi"}, metrics=["paid_count"]))           # two identical names: ask
+    assert agent.ask("t", "rashed al muhairi", False, "fake-model", complete=f).status == "clarify"
