@@ -1,0 +1,96 @@
+{
+ "questions": {
+  "T01": "What was the total amount refunded in 2026?",
+  "T02": "How many cash requests submitted in 2025 were rejected?",
+  "T03": "Who received the most money in medical grants in 2024, and how much did they get?",
+  "T04": "For requests submitted in 2025 that ended up approved or paid, what was the average number of whole calendar days between the request date and the decision date?",
+  "T05": "How many pending requests have been waiting for more than 60 days?",
+  "T06": "What is the net assistance (paid minus refunded) of the office grants that were paid in 2025?",
+  "T07": "How many registered people have never had a request approved or paid?",
+  "T08": "What is the largest single paid amount in 2026, and who received it?",
+  "T09": "How many requests were submitted in each category in 2026?",
+  "T10": "Which subcategory had the highest total requested amount in 2025, and what was the total?"
+ },
+ "expected": {
+  "T01": {
+   "kind": "value",
+   "values": [
+    16510
+   ]
+  },
+  "T02": {
+   "kind": "value",
+   "values": [
+    11
+   ]
+  },
+  "T03": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P064",
+     25530
+    ]
+   ]
+  },
+  "T04": {
+   "kind": "value",
+   "values": [
+    13.53
+   ]
+  },
+  "T05": {
+   "kind": "value",
+   "values": [
+    171
+   ]
+  },
+  "T06": {
+   "kind": "value",
+   "values": [
+    228140
+   ]
+  },
+  "T07": {
+   "kind": "value",
+   "values": [
+    7
+   ]
+  },
+  "T08": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P074",
+     18460
+    ]
+   ]
+  },
+  "T09": {
+   "kind": "rows_unordered",
+   "rows": [
+    [
+     "cash",
+     147
+    ],
+    [
+     "medical",
+     115
+    ],
+    [
+     "office",
+     78
+    ]
+   ]
+  },
+  "T10": {
+   "kind": "rows",
+   "rows": [
+    [
+     "treatment",
+     247900
+    ]
+   ]
+  }
+ }
+}

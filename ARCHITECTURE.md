@@ -87,3 +87,7 @@ Database: `data/assistance.db` (SQLite, git-ignored, deterministically rebuilt b
   - `questions.json` (109 questions), hand-written `oracle.sql` (base tables only) → `expected.json` (59 scored questions), plus held-out `holdout.json` (20 paraphrased questions for G3).
   - **Measured benchmarks (`qwen/qwen3.5-9b`, Instant, sequential):** **51/51** on the original 51 scored questions (0 wrong numbers, ~2.09 s avg across two consecutive identical runs) and **20/20** on G3 holdout (0 wrong numbers, 1.77 s avg); `demo_check.py` **6/6 PASS**.
   - **Tests:** `uv run pytest -q` (300+ tests using isolated temp DBs and fake transports for LLM/STT/TTS).
+
+## 6. Closing coverage gaps (composable-sql skill)
+
+The compiled path answers only what `QuerySpec` can express, so gaps are closed by growing the form generally. Loop: log the failed question (`reports/failed_queries.jsonl`, local) -> sanitized packet (identifying values replaced, 3 random sample rows per table from an allowlist, hard leak check on the exact text sent) -> tool-less cloud proposal (new metric / grouping / filter / comparison, clarification options, oracle SQL) -> owner approval -> implement on `enhance/composable-sql` -> baseline-vs-after LM Studio run. A change passes only if new cases pass, golden passes do not drop, wrong numbers do not rise and pytest is green. Expected answers come from oracle SQL over base tables, never from the new code. See `.claude/skills/composable-sql/SKILL.md` and `experiment/REPORT.md`.

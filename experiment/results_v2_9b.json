@@ -1,0 +1,1384 @@
+[
+ {
+  "id": "Q083",
+  "set": "dev",
+  "q": "Who had at least 2 paid grants this year with an average gap under 14 days?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P007",
+     3,
+     8.5
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "P060",
+     "PV/202604/004",
+     "20",
+     "26"
+    ],
+    [
+     "P060",
+     "PV/202605/020",
+     "20",
+     "26"
+    ],
+    [
+     "P060",
+     "PV/202607/011",
+     "20",
+     "26"
+    ],
+    [
+     "P060",
+     "PV/202608/007",
+     "20",
+     "26"
+    ],
+    [
+     "P060",
+     "PV/202609/007",
+     "20",
+     "26"
+    ]
+   ],
+   "text": "",
+   "ms": 77527,
+   "queries": 9,
+   "error": "GraphRecursionError: Recursion limit of 25 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, vis"
+  }
+ },
+ {
+  "id": "Q071",
+  "set": "dev",
+  "q": "Compare what Ahmed Al Mansoori received this year and the same period last year.",
+  "expected": {
+   "kind": "value",
+   "values": [
+    32000,
+    15000,
+    17000,
+    113.33
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "Ahmed Al Mansoori",
+     "cash",
+     "rent",
+     "paid",
+     3500,
+     3000,
+     3000,
+     2025
+    ],
+    [
+     "Ahmed Al Mansoori",
+     "office",
+     "equipment",
+     "paid",
+     6000,
+     5000,
+     5000,
+     2025
+    ],
+    [
+     "Ahmed Al Mansoori",
+     "medical",
+     "treatment",
+     "paid",
+     7500,
+     7000,
+     7000,
+     2025
+    ],
+    [
+     "Ahmed Al Mansoori",
+     "cash",
+     "family_support",
+     "paid",
+     3000,
+     2500,
+     2500,
+     2025
+    ]
+   ],
+   "text": "Now let me calculate the totals for both periods to provide a clear comparison:\n\n**This Year (2026):**\n- Total requested: 12000 + 25000 + 4000 + 5000 + 2000 + 8000 + 15000 + 3500 = 74,500\n- Total appr",
+   "ms": 41086,
+   "queries": 3,
+   "error": null
+  }
+ },
+ {
+  "id": "Q016",
+  "set": "dev",
+  "q": "Show the dates and gaps between each of Ahmed Al Mansoori's grants this year.",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "2026-01-15",
+     null
+    ],
+    [
+     "2026-03-01",
+     45
+    ],
+    [
+     "2026-03-01",
+     0
+    ],
+    [
+     "2026-06-15",
+     106
+    ],
+    [
+     "2026-11-15",
+     153
+    ],
+    [
+     "2026-12-01",
+     16
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "2026-02-01",
+     "2026-02-10",
+     9
+    ],
+    [
+     "2026-02-10",
+     "2026-04-01",
+     50
+    ],
+    [
+     "2026-04-01",
+     "2026-05-15",
+     44
+    ],
+    [
+     "2026-05-15",
+     "2026-07-01",
+     47
+    ],
+    [
+     "2026-07-01",
+     "2026-10-20",
+     111
+    ]
+   ],
+   "text": "I have the dates and gaps between each of Ahmed Al Mansoori's grants this year. Let me present this information clearly to the user.\n\nBased on the query results, here are the dates and gaps between ea",
+   "ms": 44691,
+   "queries": 4,
+   "error": null
+  }
+ },
+ {
+  "id": "Q088",
+  "set": "dev",
+  "q": "What is Ahmed Al Mansoori's net assistance after refunds?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    46250
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     47000
+    ]
+   ],
+   "text": "Based on the database query results, Ahmed Al Mansoori's net assistance after refunds is **47,000**.\n\nSince there are no refund columns in the database schema (no `refunded_amount` or similar), the ne",
+   "ms": 23375,
+   "queries": 3,
+   "error": null
+  }
+ },
+ {
+  "id": "Q049",
+  "set": "dev",
+  "q": "Show monthly amounts paid this year, including months with no grants.",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "2026-01",
+     60610
+    ],
+    [
+     "2026-02",
+     42610
+    ],
+    [
+     "2026-03",
+     62580
+    ],
+    [
+     "2026-04",
+     89480
+    ],
+    [
+     "2026-05",
+     105840
+    ],
+    [
+     "2026-06",
+     87850
+    ],
+    [
+     "2026-07",
+     74310
+    ],
+    [
+     "2026-08",
+     29700
+    ],
+    [
+     "2026-09",
+     66720
+    ],
+    [
+     "2026-10",
+     75450
+    ],
+    [
+     "2026-11",
+     112030
+    ],
+    [
+     "2026-12",
+     10990
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     1,
+     "January",
+     66550
+    ],
+    [
+     2,
+     "February",
+     32160
+    ],
+    [
+     3,
+     "March",
+     72390
+    ],
+    [
+     4,
+     "April",
+     100050
+    ],
+    [
+     5,
+     "May",
+     79070
+    ]
+   ],
+   "text": "The query returns all 12 months of 2026 with their respective paid amounts. All months have some payments (no zero values in this case). The results show:\n\n| Month | Amount Paid |\n|-------|-----------",
+   "ms": 50198,
+   "queries": 3,
+   "error": null
+  }
+ },
+ {
+  "id": "Q066",
+  "set": "dev",
+  "q": "How much was approved but remains unpaid?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    573560
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     573560
+    ]
+   ],
+   "text": "The total amount that was approved but remains unpaid is **573,560**.\n\nThis represents the sum of all approved amounts where no payment has been made yet (paid_amount = 0).",
+   "ms": 8091,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "Q079",
+  "set": "dev",
+  "q": "Which month this year had the highest total assistance?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "2026-11",
+     112030
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "05",
+     127000
+    ]
+   ],
+   "text": "",
+   "ms": 48258,
+   "queries": 9,
+   "error": "GraphRecursionError: Recursion limit of 25 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, vis"
+  }
+ },
+ {
+  "id": "Q069",
+  "set": "dev",
+  "q": "What is the approval rate for decided requests this year?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    85.87
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     47,
+     282,
+     16.67
+    ]
+   ],
+   "text": "The approval rate for decided requests this year (2026) is **16.67%**.\n\nThis means:\n- Out of 282 decided requests (approved, cancelled, paid, or rejected)\n- 47 were approved\n- The approval rate is 16.",
+   "ms": 18353,
+   "queries": 2,
+   "error": null
+  }
+ },
+ {
+  "id": "Q060",
+  "set": "dev",
+  "q": "How much of this year's assistance was direct cash, as a percentage?",
+  "expected": {
+   "kind": "contains_row",
+   "rows": [
+    [
+     "cash",
+     27.36
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     27.35
+    ]
+   ],
+   "text": "This year's (2026) direct cash assistance was **27.35%** of the total assistance paid out.\n\nTo break it down:\n- Total paid assistance in 2026: 772,390\n- Direct cash assistance in 2026: 211,220\n- Cash ",
+   "ms": 17332,
+   "queries": 2,
+   "error": null
+  }
+ },
+ {
+  "id": "Q090",
+  "set": "dev",
+  "q": "Show gross, refunded and net amounts for medical grants paid this year.",
+  "expected": {
+   "kind": "value",
+   "values": [
+    367700,
+    4040,
+    363660
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     9660,
+     2570,
+     7090
+    ],
+    [
+     7190,
+     880,
+     6310
+    ],
+    [
+     5000,
+     540,
+     4460
+    ],
+    [
+     1440,
+     50,
+     1390
+    ],
+    [
+     4130,
+     0,
+     4130
+    ]
+   ],
+   "text": "Based on the query results, here is the summary of medical grants paid in 2026:\n\n## Summary of Medical Grants Paid in 2026\n\n| Metric | Amount (AED) |\n|--------|--------------|\n| **Total Requests** | 6",
+   "ms": 35609,
+   "queries": 3,
+   "error": null
+  }
+ },
+ {
+  "id": "N01",
+  "set": "dev",
+  "q": "Which category had the highest total amount paid in 2025, and how much was it?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "medical",
+     301380
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     "medical",
+     301380
+    ]
+   ],
+   "text": "The category with the highest total amount paid in 2025 is **medical**, with a total of **301,380**.",
+   "ms": 8251,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "N02",
+  "set": "dev",
+  "q": "How many different people had at least one rejected request in 2026?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    28
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     28
+    ]
+   ],
+   "text": "Based on the query results, **28 different people** had at least one rejected request in 2026.",
+   "ms": 8741,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "N03",
+  "set": "dev",
+  "q": "What is the average approved amount of medical requests that were decided in 2025 and ended up approved or paid?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    5171.01
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     5171.012658227848
+    ]
+   ],
+   "text": "The average approved amount of medical requests that were decided in 2025 and ended up approved or paid is approximately **5,171.01**.",
+   "ms": 9160,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "N04",
+  "set": "dev",
+  "q": "Who are the three people with the most money refunded in total, and how much each?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P059",
+     4170
+    ],
+    [
+     "P051",
+     4110
+    ],
+    [
+     "P070",
+     2570
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "P059",
+     "Nasser Al Falasi",
+     4170
+    ],
+    [
+     "P051",
+     "Hamad Al Hammadi",
+     4110
+    ],
+    [
+     "P070",
+     "Saeed Al Neyadi",
+     2570
+    ],
+    [
+     "P034",
+     "Moza Al Mansoori",
+     2440
+    ],
+    [
+     "P064",
+     "Moza Al Ameri",
+     1690
+    ]
+   ],
+   "text": "I now have the top people with the most money refunded. The three people with the most money refunded are:\n\n1. **P059 - Nasser Al Falasi**: 4,170\n2. **P051 - Hamad Al Hammadi**: 4,110\n3. **P070 - Saee",
+   "ms": 33843,
+   "queries": 5,
+   "error": null
+  }
+ },
+ {
+  "id": "N05",
+  "set": "dev",
+  "q": "How many requests did Reem Al Neyadi (P054) submit in 2025?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    12
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     12
+    ]
+   ],
+   "text": "Reem Al Neyadi (P054) submitted **12 requests** in 2025.",
+   "ms": 4780,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "N06",
+  "set": "dev",
+  "q": "What percentage of the requests submitted in 2025 ended with status paid?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    60.51
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     60.51
+    ]
+   ],
+   "text": "Based on the query results:\n\n- Total requests submitted in 2025: 314\n- Requests that ended with status \"paid\": 190\n- Percentage of paid requests: **60.51%**\n\n**Answer:** 60.51% of the requests submitt",
+   "ms": 15063,
+   "queries": 2,
+   "error": null
+  }
+ },
+ {
+  "id": "N07",
+  "set": "dev",
+  "q": "Which month of 2025 received the most new requests, and how many?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "2025-06",
+     31
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "September",
+     31
+    ],
+    [
+     "October",
+     31
+    ],
+    [
+     "June",
+     31
+    ],
+    [
+     "April",
+     30
+    ],
+    [
+     "March",
+     28
+    ]
+   ],
+   "text": "Based on the query results, there is a three-way tie for the month of 2025 with the most new requests:\n\n- **September**: 31 requests\n- **October**: 31 requests  \n- **June**: 31 requests\n\nAll three mon",
+   "ms": 30940,
+   "queries": 2,
+   "error": null
+  }
+ },
+ {
+  "id": "N08",
+  "set": "dev",
+  "q": "Compare the office assistance paid in the first half of 2026 (January to June) with the paid amount from July until now.",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     94600,
+     132010
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "First Half (Jan-Jun)",
+     94600
+    ],
+    [
+     "Second Half (Jul-Dec)",
+     132010
+    ]
+   ],
+   "text": "I have the results. Let me provide a clear comparison:\n\n**Office Assistance Paid in 2026:**\n\n| Period | Total Paid Amount |\n|--------|-------------------|\n| First Half (January - June) | 94,600 |\n| Se",
+   "ms": 31941,
+   "queries": 3,
+   "error": null
+  }
+ },
+ {
+  "id": "N09",
+  "set": "dev",
+  "q": "Which paid grant had the longest wait between the request date and the payment date, who got it, and how many days was the wait?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P003",
+     264
+    ]
+   ]
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "P003",
+     "Mohammed Al Balushi",
+     "2024-03-01",
+     "2024-11-20",
+     264.0
+    ],
+    [
+     "P003",
+     "Mohammed Al Balushi",
+     "2023-03-01",
+     "2023-08-15",
+     167.0
+    ],
+    [
+     "P003",
+     "Mohammed Al Balushi",
+     "2022-03-01",
+     "2022-05-10",
+     70.0
+    ],
+    [
+     "P026",
+     "Hind Al Rumaithi",
+     "2022-10-22",
+     "2022-12-06",
+     45.0
+    ],
+    [
+     "P058",
+     "Mouza Al Shamsi",
+     "2023-11-14",
+     "2023-12-28",
+     44.0
+    ]
+   ],
+   "text": "The query is correct. Based on the results, here's the answer:\n\n**Answer:**\n\nThe paid grant with the longest wait between request date and payment date was received by **Mohammed Al Balushi (P003)**. ",
+   "ms": 29692,
+   "queries": 2,
+   "error": null
+  }
+ },
+ {
+  "id": "N10",
+  "set": "dev",
+  "q": "How many people received at least one paid grant in 2024 and also at least one in 2025?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    43
+   ]
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     43
+    ]
+   ],
+   "text": "There are **43 people** who received at least one paid grant in 2024 and also at least one in 2025.",
+   "ms": 19025,
+   "queries": 2,
+   "error": null
+  }
+ },
+ {
+  "id": "T01",
+  "set": "test",
+  "q": "What was the total amount refunded in 2026?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    16510
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "wrong_value",
+   "status": "answer",
+   "answer": "AED 9,290 refunded for 2026 (2026-01-01 to 2026-12-31).",
+   "ms": 3321
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     16510
+    ]
+   ],
+   "text": "The total amount refunded in 2026 was $16,510.",
+   "ms": 4819,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     8410,
+     12
+    ]
+   ],
+   "text": "The total amount refunded in 2026 is **8,410** (from 12 records with refunds).\n\nTo answer the question: The total amount refunded in 2026 was **8,410**.",
+   "ms": 30312,
+   "queries": 4,
+   "error": null
+  }
+ },
+ {
+  "id": "T02",
+  "set": "test",
+  "q": "How many cash requests submitted in 2025 were rejected?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    11
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "wrong_value",
+   "status": "answer",
+   "answer": "30 rejected requests for 2025 (2025-01-01 to 2025-12-31).",
+   "ms": 2653
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     11
+    ]
+   ],
+   "text": "There were 11 cash requests submitted in 2025 that were rejected.",
+   "ms": 8299,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     11
+    ]
+   ],
+   "text": "There were **11** cash requests submitted in 2025 that were rejected.",
+   "ms": 8077,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "T03",
+  "set": "test",
+  "q": "Who received the most money in medical grants in 2024, and how much did they get?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P064",
+     25530
+    ]
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "wrong_rows",
+   "status": "answer",
+   "answer": "By person, paid for 2024 (2024-01-01 to 2024-12-31):\n1. Hessa Al Ketbi (P077): paid AED 45,310; paid grants 9",
+   "ms": 2953
+  },
+  "A_raw": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "Moza Al Ameri",
+     25530
+    ],
+    [
+     "Majid Al Suwaidi",
+     23960
+    ],
+    [
+     "Hamad Al Hammadi",
+     23510
+    ],
+    [
+     "Rashid Al Muhairi",
+     22100
+    ],
+    [
+     "Amna Al Qubaisi",
+     20390
+    ]
+   ],
+   "text": "Based on the query results, **Moza Al Ameri** received the most money in medical grants in 2024, with a total of **25,530**.\n\nHere are the top recipients:\n1. Moza Al Ameri - 25,530\n2. Majid Al Suwaidi",
+   "ms": 15519,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "P064",
+     "Moza Al Ameri",
+     25530
+    ],
+    [
+     "P055",
+     "Majid Al Suwaidi",
+     23960
+    ],
+    [
+     "P051",
+     "Hamad Al Hammadi",
+     23510
+    ],
+    [
+     "P078",
+     "Rashid Al Muhairi",
+     22100
+    ],
+    [
+     "P052",
+     "Amna Al Qubaisi",
+     20390
+    ]
+   ],
+   "text": "Based on the query results, **Moza Al Ameri (P064)** received the most money in medical grants in 2024, with a total of **25,530**.\n\nHere are the top recipients:\n1. Moza Al Ameri - 25,530\n2. Majid Al ",
+   "ms": 13802,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "T04",
+  "set": "test",
+  "q": "For requests submitted in 2025 that ended up approved or paid, what was the average number of whole calendar days between the request date and the decision date?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    13.53
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "wrong_value",
+   "status": "answer",
+   "answer": "average gap between grants: 57.13 days for 2025 (2025-01-01 to 2025-12-31).",
+   "ms": 1383
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     13.525114155251142,
+     219
+    ]
+   ],
+   "text": "The average number of whole calendar days between the request date and the decision date for requests submitted in 2025 that ended up approved or paid is approximately **13.53 days** (based on 219 req",
+   "ms": 15554,
+   "queries": 2,
+   "error": null
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     219,
+     13.525114155251142
+    ]
+   ],
+   "text": "",
+   "ms": 80783,
+   "queries": 5,
+   "error": "GraphRecursionError: Recursion limit of 25 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, vis"
+  }
+ },
+ {
+  "id": "T05",
+  "set": "test",
+  "q": "How many pending requests have been waiting for more than 60 days?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    171
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "wrong_value",
+   "status": "answer",
+   "answer": "190 pending requests (pending) for right now (as of 2026-12-07).",
+   "ms": 5129
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     171
+    ]
+   ],
+   "text": "There are **171** pending requests that have been waiting for more than 60 days.",
+   "ms": 9990,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     171
+    ]
+   ],
+   "text": "There are **171** pending requests that have been waiting for more than 60 days.",
+   "ms": 8835,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "T06",
+  "set": "test",
+  "q": "What is the net assistance (paid minus refunded) of the office grants that were paid in 2025?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    228140
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "wrong_value",
+   "status": "answer",
+   "answer": "AED 786,670 paid after refunds for 2025 (2025-01-01 to 2025-12-31).",
+   "ms": 2707
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     "office",
+     228260,
+     120,
+     228140
+    ]
+   ],
+   "text": "The net assistance for office grants that were paid in 2025 is **228,140**.\n\nThis was calculated by:\n- Total paid amount: 228,260\n- Total refunded amount: 120\n- Net assistance (paid - refunded): 228,1",
+   "ms": 11044,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     228260,
+     120,
+     228140
+    ]
+   ],
+   "text": "The verification confirms:\n- Total paid amount: 228,260\n- Total refunded amount: 120\n- Net assistance (paid - refunded): 228,140\n\nThis matches the net_paid_amount calculation.\n\n**Answer:** The net ass",
+   "ms": 44995,
+   "queries": 6,
+   "error": null
+  }
+ },
+ {
+  "id": "T07",
+  "set": "test",
+  "q": "How many registered people have never had a request approved or paid?",
+  "expected": {
+   "kind": "value",
+   "values": [
+    7
+   ]
+  },
+  "old": {
+   "pass": false,
+   "why": "unexpected_clarification",
+   "status": "clarify",
+   "answer": "I couldn't find 'none'. Did you mean one of these?",
+   "ms": 1574
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     7
+    ]
+   ],
+   "text": "There are **7** registered people who have never had a request approved or paid.",
+   "ms": 8011,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "P004",
+     "Aisha Al Nuaimi"
+    ],
+    [
+     "P011",
+     "Omar Al Falasi"
+    ],
+    [
+     "P018",
+     "Maitha Al Ali"
+    ],
+    [
+     "P066",
+     "Sultan Al Mansoori"
+    ],
+    [
+     "P071",
+     "Fatima Al Suwaidi"
+    ]
+   ],
+   "text": "There are **7** registered people who have never had a request approved or paid:\n\n1. P004 - Aisha Al Nuaimi\n2. P011 - Omar Al Falasi\n3. P018 - Maitha Al Ali\n4. P066 - Sultan Al Mansoori\n5. P071 - Fati",
+   "ms": 32872,
+   "queries": 7,
+   "error": null
+  }
+ },
+ {
+  "id": "T08",
+  "set": "test",
+  "q": "What is the largest single paid amount in 2026, and who received it?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P074",
+     18460
+    ]
+   ]
+  },
+  "old": {
+   "pass": true,
+   "why": "ok",
+   "status": "answer",
+   "answer": "By person, largest single grant for 2026 (2026-01-01 to 2026-12-31):\n1. Yousef Al Shamsi (P074): largest single grant AED 18,460; paid grants 1",
+   "ms": 3165
+  },
+  "A_raw": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     18460,
+     "Yousef Al Shamsi",
+     "2026-02-04 10:13:25"
+    ]
+   ],
+   "text": "The largest single paid amount in 2026 is **18,460**, and it was received by **Yousef Al Shamsi** on February 4, 2026.",
+   "ms": 10869,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     18460,
+     "P074",
+     "Yousef Al Shamsi"
+    ],
+    [
+     15840,
+     "P079",
+     "Maitha Al Dhaheri"
+    ],
+    [
+     14260,
+     "P080",
+     "Ali Al Ameri"
+    ],
+    [
+     14000,
+     "P001",
+     "Ahmed Al Mansoori"
+    ],
+    [
+     12630,
+     "P076",
+     "Omar Al Marri"
+    ]
+   ],
+   "text": "Based on the query results, the largest single paid amount in 2026 is **18,460**, and it was received by **Yousef Al Shamsi** (person reference: P074).",
+   "ms": 11191,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "T09",
+  "set": "test",
+  "q": "How many requests were submitted in each category in 2026?",
+  "expected": {
+   "kind": "rows_unordered",
+   "rows": [
+    [
+     "cash",
+     147
+    ],
+    [
+     "medical",
+     115
+    ],
+    [
+     "office",
+     78
+    ]
+   ]
+  },
+  "old": {
+   "pass": true,
+   "why": "ok",
+   "status": "answer",
+   "answer": "By category, requests for 2026 (2026-01-01 to 2026-12-31):\n1. cash: requests 147\n2. medical: requests 115\n3. office: requests 78",
+   "ms": 2272
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     "cash",
+     147
+    ],
+    [
+     "medical",
+     115
+    ],
+    [
+     "office",
+     78
+    ]
+   ],
+   "text": "In 2026, the number of requests submitted in each category were:\n- **Cash**: 147 requests\n- **Medical**: 115 requests\n- **Office**: 78 requests",
+   "ms": 8311,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     "cash",
+     147
+    ],
+    [
+     "medical",
+     115
+    ],
+    [
+     "office",
+     78
+    ]
+   ],
+   "text": "In 2026, the number of requests submitted in each category are:\n- **Cash**: 147 requests\n- **Medical**: 115 requests\n- **Office**: 78 requests",
+   "ms": 7333,
+   "queries": 1,
+   "error": null
+  }
+ },
+ {
+  "id": "T10",
+  "set": "test",
+  "q": "Which subcategory had the highest total requested amount in 2025, and what was the total?",
+  "expected": {
+   "kind": "rows",
+   "rows": [
+    [
+     "treatment",
+     247900
+    ]
+   ]
+  },
+  "old": {
+   "pass": true,
+   "why": "ok",
+   "status": "answer",
+   "answer": "By subcategory, requested for 2025 (2025-01-01 to 2025-12-31):\n1. treatment: requested AED 247,900; requests 36",
+   "ms": 3003
+  },
+  "A_raw": {
+   "pass": true,
+   "why": "ok",
+   "rows": [
+    [
+     "treatment",
+     247900
+    ]
+   ],
+   "text": "The subcategory with the highest total requested amount in 2025 was **treatment**, with a total of **247,900**.",
+   "ms": 8278,
+   "queries": 1,
+   "error": null
+  },
+  "B_views": {
+   "pass": false,
+   "why": "wrong",
+   "rows": [
+    [
+     "treatment",
+     247900
+    ],
+    [
+     "surgery",
+     186010
+    ],
+    [
+     "training",
+     166870
+    ],
+    [
+     "rehabilitation",
+     149960
+    ],
+    [
+     "medication",
+     142040
+    ]
+   ],
+   "text": "Based on the query results, the subcategory with the highest total requested amount in 2025 is **treatment** with a total of **247,900**.\n\nAnswer: The subcategory \"treatment\" had the highest total req",
+   "ms": 9416,
+   "queries": 1,
+   "error": null
+  }
+ }
+]

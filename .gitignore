@@ -242,3 +242,7 @@ seed/*.luna_rejected.jsonl
 # local mkcert TLS certs (LAN https for phone mic)
 certs/
 *.pem
+
+# composable-sql skill: local failure log and cloud proposals (contain raw user questions)
+reports/failed_queries.jsonl
+reports/proposals/

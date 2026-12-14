@@ -1,0 +1,99 @@
+{
+ "questions": {
+  "N01": "Which category had the highest total amount paid in 2025, and how much was it?",
+  "N02": "How many different people had at least one rejected request in 2026?",
+  "N03": "What is the average approved amount of medical requests that were decided in 2025 and ended up approved or paid?",
+  "N04": "Who are the three people with the most money refunded in total, and how much each?",
+  "N05": "How many requests did Reem Al Neyadi (P054) submit in 2025?",
+  "N06": "What percentage of the requests submitted in 2025 ended with status paid?",
+  "N07": "Which month of 2025 received the most new requests, and how many?",
+  "N08": "Compare the office assistance paid in the first half of 2026 (January to June) with the paid amount from July until now.",
+  "N09": "Which paid grant had the longest wait between the request date and the payment date, who got it, and how many days was the wait?",
+  "N10": "How many people received at least one paid grant in 2024 and also at least one in 2025?"
+ },
+ "expected": {
+  "N01": {
+   "kind": "rows",
+   "rows": [
+    [
+     "medical",
+     301380
+    ]
+   ]
+  },
+  "N02": {
+   "kind": "value",
+   "values": [
+    28
+   ]
+  },
+  "N03": {
+   "kind": "value",
+   "values": [
+    5171.01
+   ]
+  },
+  "N04": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P059",
+     4170
+    ],
+    [
+     "P051",
+     4110
+    ],
+    [
+     "P070",
+     2570
+    ]
+   ]
+  },
+  "N05": {
+   "kind": "value",
+   "values": [
+    12
+   ]
+  },
+  "N06": {
+   "kind": "value",
+   "values": [
+    60.51
+   ]
+  },
+  "N07": {
+   "kind": "rows",
+   "rows": [
+    [
+     "2025-06",
+     31
+    ]
+   ]
+  },
+  "N08": {
+   "kind": "rows",
+   "rows": [
+    [
+     94600,
+     132010
+    ]
+   ]
+  },
+  "N09": {
+   "kind": "rows",
+   "rows": [
+    [
+     "P003",
+     264
+    ]
+   ]
+  },
+  "N10": {
+   "kind": "value",
+   "values": [
+    43
+   ]
+  }
+ }
+}
