@@ -362,7 +362,7 @@ def _write(path, header, rows):
         w.writerows(rows)
 
 OFFICERS = ["Khalid Abdulla", "Maryam Al Hosani", "Omar Bin Yousef", "Aisha Al Dhaheri"]   # created_by
-APPROVERS = ["Sheikh Office Manager Hamdan Al Nahyan", "Office Manager Salem Al Ketbi"]   # decided_by
+APPROVERS = ["Office Manager Omar Al Harbi", "Office Manager Salem Al Ketbi"]   # decided_by
 NATIONALITIES = [("UAE", 55), ("Egypt", 10), ("Pakistan", 8), ("India", 8), ("Yemen", 6),
                  ("Jordan", 5), ("Sudan", 4), ("Philippines", 4)]
 FEMALE_FIRST = {"Fatima", "Aisha", "Sara", "Mariam", "Noura", "Hessa", "Latifa", "Salama", "Maitha",

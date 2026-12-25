@@ -1,0 +1,762 @@
+{
+"Q001": {
+"person": {
+"reference": "P001"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q002": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"request_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q004": {
+"mode": "unsupported",
+"reason": "The registration date is not available as a supported period.",
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q007": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"first_paid_date"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q008": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"last_paid_date"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q011": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q014": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"min_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q015": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"max_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q016": {
+"mode": "gaps",
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q019": {
+"person": {
+"name": "Fatima Al Zaabi"
+},
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q020": {
+"person": {
+"name": "Mohammed Al Balushi"
+},
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q021": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q024": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "last_month"
+}
+},
+"Q025": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q029": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"request_count"
+],
+"period": {
+"mode": "relative",
+"amount": 30,
+"unit": "days",
+"alignment": "rolling"
+}
+},
+"Q030": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "relative",
+"amount": 12,
+"unit": "months",
+"alignment": "rolling"
+}
+},
+"Q031": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q032": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_month"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q033": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "last_year"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q034": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "last_month"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q036": {
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q038": {
+"metrics": [
+"largest_paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "last_year"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q041": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q045": {
+"metrics": [
+"distinct_recipients"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q048": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+},
+"group_by": "year"
+},
+"Q049": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"group_by": "month"
+},
+"Q052": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+},
+"filters": {
+"category": "medical"
+}
+},
+"Q054": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_count",
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+},
+"group_by": "category"
+},
+"Q060": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"filters": {
+"category": "cash"
+},
+"group_by": "category",
+"show_share": true
+},
+"Q061": {
+"metrics": [
+"pending_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q062": {
+"metrics": [
+"pending_requested_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q066": {
+"metrics": [
+"approved_unpaid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q068": {
+"metrics": [
+"partial_approval_count"
+],
+"period": {
+"mode": "preset",
+"preset": "last_year"
+}
+},
+"Q069": {
+"metrics": [
+"approval_rate_pct"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q071": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"compare_to": "same_period_last_year"
+},
+"Q079": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"group_by": "month",
+"order": "desc",
+"include_top_ties": true
+},
+"Q080": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_count",
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+},
+"group_by": "year"
+},
+"Q083": {
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"group_by": "person",
+"having": [
+{
+"metric": "paid_count",
+"op": "gte",
+"value": 2
+},
+{
+"metric": "avg_gap_days",
+"op": "lt",
+"value": 14
+}
+],
+"order": "asc"
+},
+"Q087": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"refunded_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q088": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"net_paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q090": {
+"metrics": [
+"paid_aed",
+"refunded_aed",
+"net_paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"filters": {
+"category": "medical"
+}
+},
+"Q091": {
+"person": {
+"reference": "P001"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "last_year"
+}
+},
+"Q092": {
+"person": {
+"reference": "P001"
+},
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q093": {
+"person": {
+"reference": "P001"
+},
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q094": {
+"person": {
+"reference": "P001"
+},
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"filters": {
+"category": "medical"
+}
+},
+"Q095": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q096": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "preset",
+"preset": "this_month"
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+},
+"Q097": {
+"person": {
+"name": "Ahmed Al Mansoori"
+},
+"metrics": [
+"avg_gap_days"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q098": {
+"person": {
+"name": "Sara Al Hashimi"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q099": {
+"person": {
+"name": "Aisha Al Nuaimi"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q101": {
+"person": {
+"name": "Saeed"
+},
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+}
+},
+"Q102": {
+"people": [
+{
+"name": "Ahmed Al Mansoori"
+},
+{
+"name": "Fatima Al Zaabi"
+}
+],
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "calendar_year",
+"year": 2025
+},
+"filters": {
+"category": [
+"cash",
+"medical"
+]
+},
+"group_by": "person"
+},
+"Q103": {
+"people": [
+{
+"reference": "P001"
+},
+{
+"reference": "P008"
+}
+],
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "calendar_year",
+"year": 2025
+}
+},
+"Q104": {
+"people": [
+{
+"name": "Khalid Al Suwaidi"
+},
+{
+"name": "Mariam Al Kaabi"
+}
+],
+"metrics": [
+"paid_count"
+],
+"period": {
+"mode": "preset",
+"preset": "this_year"
+},
+"group_by": "person"
+},
+"Q105": {
+"mode": "unsupported",
+"reason": "A breakdown by both person and category is not available.",
+"people": [
+{
+"name": "Ahmed Al Mansoori"
+},
+{
+"name": "Fatima Al Zaabi"
+}
+],
+"metrics": [],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+}
+},
+"Q106": {
+"people": [
+{
+"reference": "P007"
+},
+{
+"reference": "P008"
+}
+],
+"metrics": [
+"request_count"
+],
+"period": {
+"mode": "calendar_year",
+"year": 2024
+},
+"filters": {
+"category": [
+"office",
+"cash"
+]
+},
+"group_by": "person"
+},
+"Q107": {
+"mode": "unsupported",
+"reason": "لا يمكن حساب إجمالي مشترك لشخصين في استعلام واحد.",
+"people": [
+{
+"name": "أحمد المنصوري"
+},
+{
+"name": "محمد البلوشي"
+}
+],
+"metrics": [],
+"period": {
+"mode": "calendar_year",
+"year": 2024
+}
+},
+"Q108": {
+"metrics": [
+"distinct_people"
+],
+"period": {
+"mode": "preset",
+"preset": "all_time"
+},
+"filters": {
+"gender": "female",
+"tags": [
+"divorced"
+]
+}
+},
+"Q109": {
+"metrics": [
+"paid_aed"
+],
+"period": {
+"mode": "calendar_year",
+"year": 2025
+},
+"group_by": "person",
+"order": "desc",
+"include_top_ties": true
+}
+}

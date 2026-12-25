@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import (CheckConstraint, Column, ForeignKey, Index, Integer, MetaData,
                         String, Table, Text, UniqueConstraint, insert)
 
-from app.db import AS_OF, DB_PATH, ROOT, rw_engine
+from app.db import AS_OF, DB_PATH, ROOT, pg_engine, postgres_url, rw_engine, schema_name
 
 STATUSES = "('pending','on_hold','approved','paid','rejected','cancelled')"
 
@@ -139,10 +139,23 @@ app_config = Table("app_config", md,
     Column("as_of", Text, nullable=False),
     CheckConstraint("id = 1"))
 
+# The same views serve SQLite and Postgres; only date arithmetic differs.
+_SQLITE_DATES = {
+    "days_since_request": "CAST(julianday(cfg.as_of_date) - julianday(substr(p.requested_at, 1, 10)) AS INTEGER)",
+    "days_since_last": "CAST(julianday(cfg.as_of_date) - julianday(g.last_request_date) AS INTEGER)",
+    "d30": "date(as_of, '-29 days')", "m12": "date(as_of, '-12 months', '+1 day')",
+    "m24": "date(as_of, '-24 months', '+1 day')"}
+_PG_DAY = "to_char(CAST(substr(as_of, 1, 10) AS DATE) {}, 'YYYY-MM-DD')"
+_PG_DATES = {
+    "days_since_request": "CAST(cfg.as_of_date AS DATE) - CAST(substr(p.requested_at, 1, 10) AS DATE)",
+    "days_since_last": "CAST(cfg.as_of_date AS DATE) - CAST(g.last_request_date AS DATE)",
+    "d30": _PG_DAY.format("- 29"), "m12": _PG_DAY.format("- INTERVAL '12 months' + INTERVAL '1 day'"),
+    "m24": _PG_DAY.format("- INTERVAL '24 months' + INTERVAL '1 day'")}
+
 # Date helpers used below: dates are 'YYYY-MM-DD' text, months 'YYYY-MM', years integers.
 VIEW_ASSISTANCE = """
 CREATE VIEW v_exec_assistance AS
-WITH cfg AS (SELECT as_of, date(as_of) AS as_of_date FROM app_config),
+WITH cfg AS (SELECT as_of, substr(as_of, 1, 10) AS as_of_date FROM app_config),
 refunds_by_purchase AS (            -- aggregate BEFORE joining: one row per purchase
     SELECT purchase_id, SUM(amount) AS refunded
     FROM refunds WHERE refunded_at <= (SELECT as_of FROM cfg)
@@ -154,20 +167,20 @@ SELECT
     p.requested_amount, p.approved_amount, p.paid_amount,
     COALESCE(r.refunded, 0) AS refunded_amount,
     p.paid_amount - COALESCE(r.refunded, 0) AS net_paid_amount,
-    date(p.requested_at) AS requested_date,
-    date(p.decided_at) AS decided_date,
-    date(p.paid_at) AS paid_date,
-    strftime('%Y-%m', p.requested_at) AS request_month,
-    CAST(strftime('%Y', p.requested_at) AS INTEGER) AS request_year,
-    strftime('%Y-%m', p.decided_at) AS approval_month,
-    CAST(strftime('%Y', p.decided_at) AS INTEGER) AS approval_year,
-    strftime('%Y-%m', p.paid_at) AS paid_month,
-    CAST(strftime('%Y', p.paid_at) AS INTEGER) AS paid_year,
+    substr(p.requested_at, 1, 10) AS requested_date,
+    substr(p.decided_at, 1, 10) AS decided_date,
+    substr(p.paid_at, 1, 10) AS paid_date,
+    substr(p.requested_at, 1, 7) AS request_month,
+    CAST(substr(p.requested_at, 1, 4) AS INTEGER) AS request_year,
+    substr(p.decided_at, 1, 7) AS approval_month,
+    CAST(substr(p.decided_at, 1, 4) AS INTEGER) AS approval_year,
+    substr(p.paid_at, 1, 7) AS paid_month,
+    CAST(substr(p.paid_at, 1, 4) AS INTEGER) AS paid_year,
     CASE WHEN p.approved_amount > 0 AND p.decided_at IS NOT NULL
          AND p.status IN ('approved','paid') THEN 1 ELSE 0 END AS is_granted,
     CASE WHEN p.paid_amount > 0 AND p.paid_at IS NOT NULL THEN 1 ELSE 0 END AS is_paid,
     cfg.as_of_date AS as_of_date,
-    CAST(julianday(cfg.as_of_date) - julianday(date(p.requested_at)) AS INTEGER) AS days_since_request,
+    {days_since_request} AS days_since_request,
     CASE WHEN p.approved_amount > 0 AND p.decided_at IS NOT NULL
          AND p.status IN ('approved','paid')
          THEN p.approved_amount - p.paid_amount ELSE 0 END AS approved_unpaid_amount,
@@ -183,10 +196,10 @@ LEFT JOIN refunds_by_purchase r ON r.purchase_id = p.id
 VIEW_PEOPLE = """
 CREATE VIEW v_exec_people AS
 WITH cfg AS (
-    SELECT date(as_of) AS as_of_date,
-           date(as_of, '-29 days')              AS d30_start,   -- last 30 days incl. as_of day
-           date(as_of, '-12 months', '+1 day')  AS m12_start,
-           date(as_of, '-24 months', '+1 day')  AS m24_start
+    SELECT substr(as_of, 1, 10) AS as_of_date,
+           {d30}              AS d30_start,   -- last 30 days incl. as_of day
+           {m12}  AS m12_start,
+           {m24}  AS m24_start
     FROM app_config),
 agg AS (
     SELECT a.person_id,
@@ -239,7 +252,7 @@ SELECT
     COALESCE(g.assistance_previous_12_months, 0) AS assistance_previous_12_months,
     g.first_request_date, g.last_request_date, g.first_grant_date, g.last_grant_date,
     ROUND(g.average_grant_amount, 2) AS average_grant_amount,
-    CAST(julianday(cfg.as_of_date) - julianday(g.last_request_date) AS INTEGER) AS days_since_last_request
+    {days_since_last} AS days_since_last_request
 FROM people pe
 CROSS JOIN cfg
 LEFT JOIN agg g ON g.person_id = pe.id
@@ -272,13 +285,8 @@ def long_stories(seed_dir=None):
     return out
 
 
-def load(data_dir=None, db_path=DB_PATH, seed_dir=None):
-    data_dir = Path(data_dir) if data_dir else ROOT / "data"
-    db_path = Path(db_path)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    for suffix in ("", "-journal", "-wal", "-shm"):
-        Path(f"{db_path}{suffix}").unlink(missing_ok=True)
-
+def _table_rows(data_dir, seed_dir):
+    """CSV files -> [(table, rows)] in foreign-key order."""
     people_rows = _read(data_dir / "people.csv", lambda r: {**r, "photo_url": _none(r["photo_url"])})
     budget_rows = _read(data_dir / "budgets.csv",
                         lambda r: {**r, "year": int(r["year"]),
@@ -316,25 +324,83 @@ def load(data_dir=None, db_path=DB_PATH, seed_dir=None):
             "id": r["id"], "request_id": purchase_id[r["purchase_reference"]], "kind": r["kind"], "path": r["path"],
             "caption": r["caption"]}),
     }
+    return [(app_config, [{"id": 1, "as_of": AS_OF}]), (people, people_rows), (budgets, budget_rows),
+            (purchases, purchase_rows), (refunds, refund_rows), (person_profiles, extra["person_profiles"]),
+            (case_truth, extra["case_truth"]), (request_tags, extra["request_tags"]),
+            (attachments, extra["attachments"])]
+
+
+def _fill(conn, tables, rows, dates):
+    for tbl, batch in rows:
+        if batch:
+            conn.execute(insert(tables[tbl.name]), batch)
+    conn.exec_driver_sql(VIEW_ASSISTANCE.format(**dates))
+    conn.exec_driver_sql(VIEW_PEOPLE.format(**dates))
+
+
+def _counts(rows):
+    n = {tbl.name: len(batch) for tbl, batch in rows}
+    return n["people"], n["purchases"], n["refunds"]
+
+
+def load(data_dir=None, db_path=DB_PATH, seed_dir=None):
+    data_dir = Path(data_dir) if data_dir else ROOT / "data"
+    db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        Path(f"{db_path}{suffix}").unlink(missing_ok=True)
+    rows = _table_rows(data_dir, seed_dir)
     eng = rw_engine(db_path)
     with eng.begin() as conn:
         md.create_all(conn)
-        conn.execute(insert(app_config), [{"id": 1, "as_of": AS_OF}])
-        conn.execute(insert(people), people_rows)
-        conn.execute(insert(budgets), budget_rows)
-        conn.execute(insert(purchases), purchase_rows)
-        conn.execute(insert(refunds), refund_rows)
-        for tbl, name in ((person_profiles, "person_profiles"), (case_truth, "case_truth"),
-                          (request_tags, "request_tags"), (attachments, "attachments")):
-            if extra[name]:
-                conn.execute(insert(tbl), extra[name])
-        conn.exec_driver_sql(VIEW_ASSISTANCE)
-        conn.exec_driver_sql(VIEW_PEOPLE)
+        _fill(conn, md.tables, rows, _SQLITE_DATES)
     eng.dispose()
-    return len(people_rows), len(purchase_rows), len(refund_rows)
+    return _counts(rows)
+
+
+def load_postgres(url, data_dir=None, seed_dir=None, if_missing=False):
+    """(Re)build this app's tables and views inside DB_SCHEMA, in one transaction. Only the objects named here
+    are dropped, by qualified name and without CASCADE, so nothing outside the schema can be touched.
+    Returns None when if_missing and the data is already there."""
+    schema = schema_name()
+    pg = MetaData()
+    for t in md.sorted_tables:
+        copy = t.to_metadata(pg)
+        for c in copy.columns:
+            if isinstance(c.type, Text):
+                c.type = Text(collation="C")      # the same ordering and comparisons as SQLite
+    eng = pg_engine(url, read_only=False)
+    try:
+        with eng.begin() as conn:
+            conn.exec_driver_sql("SELECT pg_advisory_xact_lock(hashtext('people_assistance_load'))")
+            if if_missing and conn.exec_driver_sql(f"SELECT to_regclass('{schema}.app_config')").scalar():
+                return None
+            rows = _table_rows(Path(data_dir) if data_dir else ROOT / "data", seed_dir)
+            if not conn.exec_driver_sql(f"SELECT to_regnamespace('{schema}')").scalar():
+                conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+            for view in ("v_exec_people", "v_exec_assistance"):
+                conn.exec_driver_sql(f'DROP VIEW IF EXISTS "{schema}"."{view}"')
+            for t in reversed(pg.sorted_tables):
+                conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{schema}"."{t.name}"')
+            pg.create_all(conn)
+            _fill(conn, pg.tables, rows, _PG_DATES)
+    finally:
+        eng.dispose()
+    return _counts(rows)
 
 
 if __name__ == "__main__":
+    # load_data.py [data_dir] [db_path]            SQLite (local)
+    # load_data.py --postgres [--if-missing]       HOSTED=1 and DATABASE_URL; without --if-missing this is the reset
     args = sys.argv[1:]
-    n = load(*args[:2])
+    if "--postgres" in args:
+        url = postgres_url()
+        if not url:
+            sys.exit("HOSTED=1 and DATABASE_URL are required")
+        n = load_postgres(url, if_missing="--if-missing" in args)
+        if n is None:
+            print(f"schema {schema_name()} is already loaded")
+            sys.exit(0)
+    else:
+        n = load(*args[:2])
     print(f"loaded people={n[0]} purchases={n[1]} refunds={n[2]}")

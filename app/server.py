@@ -2,16 +2,76 @@
 from pathlib import Path
 from typing import Literal, Optional, Union
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
-from app import agent, bench, llm, screens, tts, voice
+from app import agent, bench, gate, limits, llm, screens, settings, tts, voice
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="People Assistance")
+WEB_DIST = ROOT / "app-web" / "dist"
+HOSTED_DOCS = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.hosted() else {}
+app = FastAPI(title="People Assistance", **HOSTED_DOCS)
+PAID_PATHS = ("/api/ask", "/api/voice", "/api/tts")
+DEV_PATHS = ("/api/bench", "/api/reports", "/api/questions")       # developer tools: off on a public link
+MAX_JSON_BYTES = 16 * 1024
+
+
+def _visitor(request):
+    """The proxy in front of the app (Render) puts the caller's address in these headers."""
+    h = request.headers
+    return (h.get("cf-connecting-ip") or h.get("true-client-ip") or h.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown"))
+
+
+def _refuse(status, message):
+    return JSONResponse(status_code=status, content={"status": "error", "message": message})
+
+
+def _headers(response):
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.middleware("http")
+async def public_guard(request: Request, call_next):
+    gated = bool(settings.get("ACCESS_CODE"))
+    if not settings.hosted() and not gated:
+        return await call_next(request)
+    stopped = gate.check(request, _visitor(request))
+    if stopped is not None:
+        return _headers(stopped)
+    if not settings.hosted():
+        return _headers(await call_next(request))
+    path = request.url.path
+    if path.startswith(DEV_PATHS):
+        return _refuse(403, "Developer tools are turned off on this demo.")
+    if request.method == "POST":
+        size = request.headers.get("content-length", "")
+        if not size.isdigit():
+            return _refuse(411, "The request size is missing.")
+        most = voice.HOSTED_MAX_BYTES + 4096 if path == "/api/voice" else MAX_JSON_BYTES
+        if int(size) > most:
+            return _refuse(413, "That recording is too long. Please record a shorter question." if path == "/api/voice"
+                           else "That request is too large.")
+        if path in PAID_PATHS and not limits.allow(_visitor(request)):
+            return _refuse(429, limits.RATE_MESSAGE)
+    return _headers(await call_next(request))
+
+
+@app.exception_handler(limits.LimitReached)
+def limit_reached(request: Request, exc: limits.LimitReached):
+    return _refuse(429, str(exc))
+
+
+for _name in ("assets", "demo"):
+    if (WEB_DIST / _name).is_dir():
+        app.mount(f"/{_name}", StaticFiles(directory=WEB_DIST / _name), name=_name)
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5190", "http://localhost:5190"],
                    allow_methods=["*"], allow_headers=["*"])
 ATTACHMENTS_DIR = ROOT / "seed" / "attachments"
@@ -48,6 +108,10 @@ class BenchBody(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 def index():
+    if settings.hosted() and (WEB_DIST / "index.html").is_file():
+        html = (WEB_DIST / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(html.replace("<head>", "<head><script>window.__HOSTED__=true</script>", 1),
+                            headers={"Cache-Control": "no-cache"})
     page = ROOT / "web" / "index.html"
     if page.exists():
         return HTMLResponse(page.read_text(encoding="utf-8"))
@@ -56,6 +120,9 @@ def index():
 
 @app.get("/api/model")
 def model():
+    if settings.hosted():
+        return {"lm_studio_ok": False, "active": None, "loaded": [], "cloud_model": llm.openai_model(),
+                "cloud_ok": llm.openai_configured()}
     loaded, ok = llm.loaded_models()
     return {"lm_studio_ok": ok, "active": loaded[0] if loaded else None, "loaded": loaded,
             "cloud_model": llm.cloud_model(), "cloud_ok": llm.cloud_available()}
@@ -63,6 +130,10 @@ def model():
 
 @app.post("/api/ask")
 def ask(body: AskBody):
+    if settings.hosted():                  # the visitor's model and thinking choices do not apply
+        if len(body.question) > 500 or len(body.session_id) > 64:
+            raise HTTPException(413, "Please ask a shorter question.")
+        return agent.ask(body.session_id, body.question, llm_choice="openai")
     if body.llm not in ("local", "cloud"):
         raise HTTPException(422, "llm must be local or cloud")
     try:
@@ -182,6 +253,9 @@ def _warm_everything():
     import time
     from app import people
     _safe(people.directory)      # name spelling list: read once here, never inside a question's SQL budget
+    if settings.hosted():
+        WARM["done"] = True
+        return
     _safe(voice.warm_up)
     loaded, _ = llm.loaded_models()
     for m in loaded:
@@ -210,6 +284,10 @@ def _safe(fn):
 
 @app.get("/api/health")
 def health():
+    if settings.hosted():
+        ok, google = llm.openai_configured(), bool(settings.has("GOOGLE_STT_API_KEY"))
+        return {"ok": ok, "hosted": True, "llm_local_loaded": [], "llm_cloud": {"model": llm.openai_model(), "ok": ok},
+                "stt": {"cloud": google}, "tts": {"cloud": tts.cloud_configured()}, "warm": WARM["done"]}
     loaded = WARM.get("loaded")
     if loaded is None:
         loaded, _ = llm.loaded_models()
@@ -233,7 +311,7 @@ def tts_endpoint(body: TtsBody):
     audio = tts.synthesize(body.text, body.lang, body.audio_mode)
     if audio is None:
         return Response(status_code=204)
-    engine = "google" if body.audio_mode == "cloud" else ("kokoro" if body.lang == "en" else "say")
+    engine = "google" if body.audio_mode == "cloud" or settings.hosted() else ("kokoro" if body.lang == "en" else "say")
     return Response(content=audio, media_type="audio/mpeg", headers={"X-TTS-Engine": engine})
 
 
@@ -244,8 +322,8 @@ async def voice_endpoint(audio: UploadFile = File(...), audio_mode: str = Form("
     import os
     data = await audio.read()
     try:
-        return voice.transcribe_bytes(data, os.path.splitext(audio.filename or "")[1], audio_mode, lang=lang,
-                                      provider=stt_provider)
+        return await run_in_threadpool(voice.transcribe_bytes, data, os.path.splitext(audio.filename or "")[1],
+                                       audio_mode, lang=lang, provider=stt_provider)
     except voice.VoiceError as e:
         return JSONResponse(status_code=504 if e.timeout else 422,
                             content={"status": "error", "stage": "stt", "message": str(e)})

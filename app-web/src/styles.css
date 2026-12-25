@@ -768,3 +768,33 @@ img { display: block; max-width: 100%; }
   .date-chip { font-size: 11px; }
   .segmented button { font-size: 12px; }
 }
+
+/* iPhone zooms into any field under 16px. */
+.phone input:not([type="checkbox"]), .phone select { font-size: 16px; }
+
+/* Hosted demo: an always-visible "these are invented people" label. */
+.synthetic-label {
+  position: absolute;
+  z-index: 6;
+  inset: 0 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 3px) 8px 3px;
+  background: #fff7df;
+  border-bottom: 1px solid #e9d8a9;
+  color: #765815;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hosted .screen-layer { inset-block-start: calc(env(safe-area-inset-top, 0px) + 22px); padding-block-start: 0; }
+.hosted .sheet::before, .hosted .viewer-inner header strong::after {
+  content: "Synthetic data";
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b48a22;
+}
+:root[dir="rtl"] .hosted .sheet::before, :root[dir="rtl"] .hosted .viewer-inner header strong::after { content: "بيانات اصطناعية"; }

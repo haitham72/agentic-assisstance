@@ -45,7 +45,12 @@ class AskResult(BaseModel):
     fallback: Optional[str] = None        # "local" when a cloud call failed or timed out and local answered
 
 
+MAX_SESSIONS = 2000
+
+
 def _session(sid):
+    if sid not in SESSIONS and len(SESSIONS) >= MAX_SESSIONS:     # oldest first: bounded memory on a public link
+        SESSIONS.pop(next(iter(SESSIONS)), None)
     return SESSIONS.setdefault(sid, {"context": None, "pending": None})
 
 
@@ -563,6 +568,10 @@ def needs_escalation(res):
 def ask(session_id, question, thinking="instant", model=None, complete=None, llm_choice="local"):
     """`thinking`: mode name, int budget, "adaptive" or the old bool. adaptive = answer with budget 0 and
     retry once with the medium budget only if needs_escalation() flags the first answer."""
+    if llm_choice == "openai":
+        result = _ask_once(session_id, question, 0, llm.openai_model(), complete or llm.complete_json_openai)
+        result.llm = "cloud"
+        return result
     if llm_choice == "cloud":
         return _ask_cloud(session_id, question, thinking, model, complete)
     budget = llm.resolve_thinking(thinking)

@@ -13,6 +13,9 @@ Instead of letting an LLM write SQL, the model fills a strict Pydantic `QuerySpe
 
 See [SETUP.md](SETUP.md) for the complete install & run guide, [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design, [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md) for the HTTP API, and [CLAUDE.md](CLAUDE.md) for development rules.
 
+## Hosted demo
+One Docker image (`Dockerfile`, `render.yaml`) serves the web app and API on one origin, with Postgres (Supabase session pooler) in a dedicated schema, the OpenAI API for the model and Google Cloud for audio. Settings and behaviour: [Plan/API_CONTRACT.md](Plan/API_CONTRACT.md) (Hosted mode). Local use is unchanged.
+
 ## Quick Start
 
 **One-shot command** (installs missing deps, builds DB if needed, starts Kokoro, backend `:8765`, and React UI `:5190`):

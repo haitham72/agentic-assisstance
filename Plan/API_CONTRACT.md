@@ -184,3 +184,20 @@ These are deterministic screen data. **No LLM is involved**, and they all respon
 - **Audio: Local | Cloud**, sent as `audio_mode` to /api/voice and /api/tts. With Cloud, **Speech-to-text: Google | OpenAI** is sent as `stt_provider` to /api/voice. `/api/health` `stt` reports `local`, `cloud` (Google key) and `openai` (OpenAI key).
 
 Both default to Local and are remembered in localStorage. **Thinking: Instant | Medium | High** is separate, and always starts on Instant.
+
+## Hosted mode (`HOSTED=1`, off by default)
+
+One origin serves the built web app and the API. Model: OpenAI API (`OPENAI_MODEL`, default `gpt-6-luna`; the model fills `QuerySpec`, never SQL). Audio: Google Cloud only. No LM Studio, Kokoro, Whisper, `say` or Codex. `llm`, `audio_mode`, `stt_provider` sent by a client are ignored.
+
+| Setting | Meaning |
+|---|---|
+| `DATABASE_URL` | Postgres (Supabase session pooler). Unset: SQLite |
+| `DB_SCHEMA` | The app's own schema, default `people_assistance`; shared schemas are refused |
+| `ACCESS_CODE` | If set, `/?k=<code>` sets a cookie; without it every page, file and API route is 401. `/api/health` returns `{"ok": true}` |
+| `OPENAI_API_KEY`, `GOOGLE_STT_API_KEY`, `GOOGLE_TTS_API_KEY` | Server-side only; the STT key also serves TTS when the TTS key is unset |
+| `OPENAI_REASONING_EFFORT` | Default `low`; `default` omits it |
+| `DAILY_PAID_CALL_CAP`, `RATE_LIMIT_PER_MINUTE` | 300 paid calls a day (Dubai); 20 requests a visitor a minute. In memory, reset on restart. Refusal: 429 `{"status", "message"}` |
+
+Questions are limited to 500 characters, uploads to 5 MB / 60 s. `/api/bench`, `/api/reports`, `/api/questions` are 403; docs routes are off.
+
+Load: the container runs `python scripts/load_data.py --postgres --if-missing` on start. **Reset** (drops and reloads only this app's tables and views, in its own schema): `python scripts/load_data.py --postgres` with `HOSTED=1` and `DATABASE_URL` set. Google audio proof: `python scripts/prove_google.py <url> [code]`.

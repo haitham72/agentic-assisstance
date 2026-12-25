@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { api } from '../api/client';
+import { api, hosted } from '../api/client';
 import type { Language, Role, ServiceMode, SttProvider } from '../api/types';
 import { translator } from '../i18n';
 import { useResource } from '../hooks/useResource';
@@ -39,7 +39,7 @@ export function SettingsScreen({ preferences, update, visible, status }: {
     <>
       <Header title={t('Settings')} lang={lang} action={<>{result?.mock && <MockBadge lang={lang} />}{status}</>} />
       <div className="page-pad settings-page">
-        <section className="settings-card">
+        {!hosted && <section className="settings-card">
           <div className="settings-heading">
             <h2>{t('Model')}</h2>
             <button className="icon-btn" onClick={retry} aria-label={t('Refresh models')} title={t('Refresh models')}>
@@ -62,11 +62,11 @@ export function SettingsScreen({ preferences, update, visible, status }: {
               : llm === 'cloud' && models.cloud_ok === false ? t('Cloud model unavailable.')
               : llm === 'cloud' && !models.cloud_model ? t('Cloud model name unavailable.') : null}
           </div>
-        </section>
+        </section>}
         <section className="settings-card">
           <h2>{t('Audio')}</h2>
-          <Segmented<ServiceMode> label={t('Audio')} value={audioMode} onChange={value => update({ audioMode: value })} options={[...modes]} />
-          {audioMode === 'cloud' && <Segmented<SttProvider> label={t('Speech-to-text')} value={sttProvider}
+          {!hosted && <Segmented<ServiceMode> label={t('Audio')} value={audioMode} onChange={value => update({ audioMode: value })} options={[...modes]} />}
+          {!hosted && audioMode === 'cloud' && <Segmented<SttProvider> label={t('Speech-to-text')} value={sttProvider}
             onChange={value => update({ sttProvider: value })}
             options={[{ value: 'google', label: 'Google' }, { value: 'openai', label: 'OpenAI' }]} />}
           <label className="audio-read-toggle">

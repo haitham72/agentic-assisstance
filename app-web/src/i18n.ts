@@ -62,6 +62,10 @@ const arabic: Record<string, string> = {
   'Microphone access is unavailable. You can type your question below.': 'الميكروفون غير متاح. يمكنك كتابة سؤالك أدناه.',
   'No speech was detected. Please try again.': 'لم يُكتشف كلام. يرجى المحاولة مرة أخرى.',
   'The recording couldn’t be transcribed. You can type your question below.': 'تعذّر تحويل التسجيل إلى نص. يمكنك كتابة سؤالك أدناه.',
+  'Synthetic data · invented people, not real cases': 'بيانات اصطناعية · أشخاص غير حقيقيين، وليست حالات واقعية',
+  'This demo has reached its limit for today. Please try again tomorrow.': 'بلغ هذا العرض حدّه لهذا اليوم. يرجى المحاولة غداً.',
+  'Too many requests. Please wait a minute and try again.': 'طلبات كثيرة. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى.',
+  'That recording is too long. Please record a shorter question.': 'التسجيل طويل جداً. يرجى تسجيل سؤال أقصر.',
   'Using sample data': 'بيانات تجريبية', 'Request record': 'سجل الطلب',
 };
 

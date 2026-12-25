@@ -6,8 +6,9 @@ Every SQL statement in the app comes from here. Columns come from the allowliste
 from datetime import date
 from typing import NamedTuple, Optional, Union
 
-from sqlalchemy import Integer, and_, case, cast, distinct, exists, func, or_, select, true
-from sqlalchemy.dialects import sqlite
+from sqlalchemy import Float, Integer, and_, case, cast, distinct, exists, func, or_, select, true
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.functions import FunctionElement
 
 from app import dates
 from app.db import AS_OF, ro_engine
@@ -25,6 +26,40 @@ class Result(NamedTuple):
     columns: list
     rows: list
     truncated: bool
+
+
+class day_diff(FunctionElement):
+    """Calendar days from the second date to the first."""
+    type = Integer()
+    inherit_cache = True
+
+
+class round2(FunctionElement):
+    """Round to 2 decimals."""
+    type = Float()
+    inherit_cache = True
+
+
+@compiles(day_diff)
+def _day_diff(element, compiler, **kw):
+    a, b = (compiler.process(c, **kw) for c in element.clauses)
+    return f"julianday({a}) - julianday({b})"
+
+
+@compiles(day_diff, "postgresql")
+def _day_diff_pg(element, compiler, **kw):
+    a, b = (compiler.process(c, **kw) for c in element.clauses)
+    return f"(CAST({a} AS DATE) - CAST({b} AS DATE))"
+
+
+@compiles(round2)
+def _round2(element, compiler, **kw):
+    return f"round({compiler.process(element.clauses, **kw)}, 2)"
+
+
+@compiles(round2, "postgresql")
+def _round2_pg(element, compiler, **kw):
+    return f"round(CAST({compiler.process(element.clauses, **kw)} AS NUMERIC), 2)"
 
 
 def _period(col, start, end):
@@ -63,7 +98,7 @@ def _with_gaps(spec, person_id, start, end):
     elig_flag = case((eligible, 1), else_=0)
     prev = func.lag(A.c.paid_date).over(partition_by=[A.c.person_id, elig_flag],
                                         order_by=[A.c.paid_date, A.c.reference])
-    gap = case((eligible, func.julianday(A.c.paid_date) - func.julianday(prev)), else_=None)
+    gap = case((eligible, day_diff(A.c.paid_date, prev)), else_=None)
     stmt = select(*A.c, gap.label("gap_days"))
     where = _base_where(spec, person_id, A)
     if where:
@@ -75,7 +110,7 @@ def _metric_expr(m, src, start, end):
     if m.kind in GAP_KINDS:      # the period was applied when gap_days was built
         fn = {"gap_avg": func.avg, "gap_min": func.min, "gap_max": func.max}[m.kind]
         e = fn(src.c.gap_days)
-        return func.round(e, 2) if m.kind == "gap_avg" else e
+        return round2(e) if m.kind == "gap_avg" else e
     cond = m.where(src) if m.where else true()
     if m.uses_period:
         cond = and_(cond, _period(src.c[m.date], start, end))
@@ -83,7 +118,7 @@ def _metric_expr(m, src, start, end):
         den = m.den_where(src)
         if m.uses_period:
             den = and_(den, _period(src.c[m.date], start, end))
-        return func.round(100.0 * func.count().filter(cond) / func.nullif(func.count().filter(den), 0), 2)
+        return round2(100.0 * func.count().filter(cond) / func.nullif(func.count().filter(den), 0))
     if m.kind in ("date_min", "date_max"):        # NULL when no rows
         return (func.min if m.kind == "date_min" else func.max)(src.c[m.value]).filter(cond)
     if m.kind == "count":
@@ -154,7 +189,7 @@ def build(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as
     exprs = [_metric_expr(m, src, start, end).label(m.name) for m in metrics]
     columns = key_names + [m.name for m in metrics]
     if spec.show_share:   # first metric's share of the total over all returned groups, in SQL
-        exprs.append(func.round(100.0 * exprs[0].element / func.nullif(func.sum(exprs[0].element).over(), 0), 2)
+        exprs.append(round2(100.0 * exprs[0].element / func.nullif(func.sum(exprs[0].element).over(), 0))
                      .label("pct_of_total"))
         columns.append("pct_of_total")
     prev = None
@@ -165,7 +200,7 @@ def build(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as
             cur = _metric_expr(m, src, start, end)
             old = _metric_expr(m, src, pstart, pend)
             diff = cur - old
-            pct = case((old == 0, None), else_=func.round(100.0 * (cur - old) / func.nullif(old, 0), 2))
+            pct = case((old == 0, None), else_=round2(100.0 * (cur - old) / func.nullif(old, 0)))
             exprs += [old.label(f"{m.name}_previous"), diff.label(f"{m.name}_difference"),
                       pct.label(f"{m.name}_pct_change")]
             columns += [f"{m.name}_previous", f"{m.name}_difference", f"{m.name}_pct_change"]
@@ -207,8 +242,9 @@ def build(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as
 def run(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as_of_date=None, engine=None) -> Result:
     """Compile and execute one QuerySpec. person_id is the already-resolved person."""
     stmt, columns, limit = build(spec, person_id, as_of_date)
-    compiled = stmt.compile(dialect=sqlite.dialect())
-    with (engine or ro_engine()).connect() as conn:
+    engine = engine or ro_engine()
+    compiled = stmt.compile(dialect=engine.dialect)
+    with engine.connect() as conn:
         rows = [list(r) for r in conn.execute(stmt)]
     return Result(str(compiled), dict(compiled.params), columns, rows[:limit], len(rows) > limit)
 

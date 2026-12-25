@@ -1,0 +1,31 @@
+# Render Blueprint. Secrets are typed into the dashboard, never stored here.
+services:
+  - type: web
+    name: people-assistance
+    runtime: docker
+    plan: free
+    branch: feat/hosted-mobile
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: HOSTED
+        value: "1"
+      - key: DATABASE_URL            # Supabase > Connect > Session pooler (port 5432)
+        sync: false
+      - key: ACCESS_CODE             # the private link is https://<app>/?k=<code>
+        sync: false
+      - key: DB_SCHEMA
+        value: people_assistance
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GOOGLE_STT_API_KEY      # also used for text-to-speech unless GOOGLE_TTS_API_KEY is set
+        sync: false
+      - key: GOOGLE_TTS_API_KEY      # optional
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-6-luna
+      - key: DAILY_PAID_CALL_CAP
+        value: "300"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "20"

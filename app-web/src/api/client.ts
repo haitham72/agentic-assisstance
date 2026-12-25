@@ -4,6 +4,7 @@ import type {
   ProfileRange, ProfileResult, RequestDetail, RequestsQuery, RequestsResult, Role, ServiceMode, SttProvider, TtsBody, VoiceResult,
 } from './types';
 
+export const hosted = window.__HOSTED__ === true;
 export const mockMode = import.meta.env.VITE_MOCK === '1';
 const apiBase = import.meta.env.VITE_API_BASE?.trim().replace(/\/+$/, '') ?? '';
 export const defaultLocalModel = 'qwen3.5-4b';
@@ -50,10 +51,16 @@ async function call<T>(live: () => Promise<T>, fixture: () => T | Promise<T>): P
     try {
       return { data: await live(), mock: false };
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      if (hosted || !(error instanceof ApiError && error.status === 404)) throw error;   // a public demo never shows sample data
     }
   }
   return { data: await fixture(), mock: true };
+}
+
+/** The server's own plain-English refusal (daily limit, rate limit, too large). */
+export function refusalMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError) || ![413, 429].includes(error.status) || !error.body || typeof error.body !== 'object') return null;
+  return 'message' in error.body && typeof error.body.message === 'string' ? error.body.message : null;
 }
 
 export function isLegacyThinkingError(error: unknown): boolean {

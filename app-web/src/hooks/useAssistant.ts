@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, defaultLocalModel, isLegacyThinkingError } from '../api/client';
+import { api, defaultLocalModel, isLegacyThinkingError, refusalMessage } from '../api/client';
 import type { ApiResult } from '../api/client';
 import type { AskBody, AskResult, Language, ServiceMode, SttProvider, Thinking, VoiceResult } from '../api/types';
 import { useRecording } from './useRecording';
@@ -72,8 +72,8 @@ export function useAssistant({ lang, llm, audioMode, sttProvider, model, autoRea
       const result = await api.ask(body);
       if (gen === chat.current) save({ question, thinking, llm, result, transcript: voice });
     } catch (error) {
-      if (gen === chat.current) setFailure(isLegacyThinkingError(error) ? 'This server supports Instant only. Select Instant and try again.'
-        : 'I couldn’t complete the request. Please try again.');
+      if (gen === chat.current) setFailure(refusalMessage(error) ?? (isLegacyThinkingError(error) ? 'This server supports Instant only. Select Instant and try again.'
+        : 'I couldn’t complete the request. Please try again.'));
     } finally {
       if (gen === chat.current) finish();
     }
@@ -112,9 +112,9 @@ export function useAssistant({ lang, llm, audioMode, sttProvider, model, autoRea
     let response: ApiResult<VoiceResult>;
     try {
       response = await api.voice(blob, audioMode, lang, sttProvider);
-    } catch {
+    } catch (error) {
       if (gen !== chat.current) return;
-      setFailure('The recording couldn’t be transcribed. You can type your question below.');
+      setFailure(refusalMessage(error) ?? 'The recording couldn’t be transcribed. You can type your question below.');
       finish(null);
       return;
     }

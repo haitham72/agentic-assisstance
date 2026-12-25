@@ -3,6 +3,7 @@
 Measured here (5 s of synthetic speech, warm): whisper-small ~0.27 s, large-v3-turbo ~0.72 s for
 both English and Arabic; the first call pays the model load (14-27 s), so warm_up() runs at start.
 """
+import logging
 import os
 import re
 import subprocess
@@ -10,13 +11,18 @@ import tempfile
 import threading
 import time
 
-from app import settings  # noqa: E402
+from app import limits, settings  # noqa: E402
+
+log = logging.getLogger("uvicorn.error")
 
 # Env var, then .env.hav / .env. Alternatives: mlx-community/whisper-large-v3-mlx (full large-v3: better with
 # accents and Arabic, ~2x slower), mlx-community/whisper-small-mlx (fast, weaker).
 STT_MODEL = settings.get("STT_MODEL", "mlx-community/whisper-large-v3-turbo")
 ALLOWED_SUFFIXES = {".webm", ".m4a", ".wav", ".mp3", ".mp4", ".ogg", ".aac"}
 MAX_BYTES = 25 * 1024 * 1024
+HOSTED_MAX_BYTES = 5 * 1024 * 1024
+HOSTED_MAX_SECONDS = 60             # Google's limit for one synchronous request
+HOSTED_UNAVAILABLE = "Speech-to-text is unavailable right now. Please type your question."
 _lock = threading.Lock()
 _ready = False
 
@@ -37,12 +43,13 @@ MIN_SPEECH_BYTES = 16000 * 2 * 0.25        # < 0.25 s of audio left after trimmi
 def _to_wav(src, dst):
     """Any browser format -> 16 kHz mono wav (ffmpeg), silence trimmed at both ends."""
     try:
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", TRIM, "-ac", "1", "-ar", "16000", dst],
+        cap = ["-t", str(HOSTED_MAX_SECONDS)] if settings.hosted() else []
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", TRIM, "-ac", "1", "-ar", "16000", *cap, dst],
                            capture_output=True, text=True, timeout=60)
     except FileNotFoundError:
         raise VoiceError("ffmpeg is not installed")
     if r.returncode != 0:
-        raise VoiceError(f"could not decode audio: {r.stderr[-200:]}")
+        raise VoiceError("could not decode audio" if settings.hosted() else f"could not decode audio: {r.stderr[-200:]}")
 
 
 STT_LIMIT_S = 5.0
@@ -192,7 +199,6 @@ def _google_transcribe(src_path, limit=GOOGLE_STT_LIMIT_S, *, lang="auto"):
     """Convert to FLAC and make one Google request using the selected language and phrase hints."""
     import base64
     import httpx
-    from app import settings
     if not settings.has("GOOGLE_STT_API_KEY"):
         raise VoiceError("cloud STT is not configured")
     flac = src_path + ".flac"
@@ -208,6 +214,7 @@ def _google_transcribe(src_path, limit=GOOGLE_STT_LIMIT_S, *, lang="auto"):
     if lang == "auto":
         config["alternativeLanguageCodes"] = ["ar-AE"]
     body = {"config": config, "audio": {"content": audio}}
+    limits.spend("google-stt")
     resp = (_http or httpx.Client()).post(GOOGLE_STT_URL, json=body, timeout=limit,
                                          headers={"x-goog-api-key": settings.get("GOOGLE_STT_API_KEY")})
     resp.raise_for_status()
@@ -260,7 +267,10 @@ def transcribe_bytes(data: bytes, suffix: str, audio_mode: str = "local", *, lan
     suffix = suffix.lower() if suffix.lower() in ALLOWED_SUFFIXES else ".webm"
     if not data:
         raise VoiceError("empty audio")
-    if len(data) > MAX_BYTES:
+    hosted = settings.hosted()
+    if hosted:
+        audio_mode, provider = "cloud", "google"      # nothing on this machine can transcribe
+    if len(data) > (HOSTED_MAX_BYTES if hosted else MAX_BYTES):
         raise VoiceError("audio too large")
     t = time.perf_counter()
     with tempfile.TemporaryDirectory() as d:
@@ -278,7 +288,17 @@ def transcribe_bytes(data: bytes, suffix: str, audio_mode: str = "local", *, lan
                     result, engine = _openai_transcribe(wav, lang=lang), "openai"
                 else:
                     result, engine = _google_transcribe(wav, lang=lang), "google"
-            except Exception:
+            except limits.LimitReached:
+                raise
+            except VoiceError:
+                if hosted:
+                    raise
+                result = None
+            except Exception as e:
+                if hosted:
+                    status = getattr(getattr(e, "response", None), "status_code", None)
+                    log.warning("Google speech-to-text failed: %s", f"HTTP {status}" if status else type(e).__name__)
+                    raise VoiceError(HOSTED_UNAVAILABLE)
                 result = None                       # fall back to local whisper below
         if result is None:
             result = _transcribe_limited(wav, hint=lang)        # the app language only breaks a tie

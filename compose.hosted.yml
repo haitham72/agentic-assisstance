@@ -1,0 +1,29 @@
+# Local proof of the hosted image on 127.0.0.1:8191, held to the smallest instance's 512 MB, with a throwaway
+# Postgres 17 where the app owns its schema as a NON-superuser (as on Supabase). The database URL and access code
+# are fixed local values on purpose, so an env file can never point this stack at a real database.
+#   docker compose -p assist-hosted -f compose.hosted.yml --env-file <your env file> up -d --build
+# Open http://127.0.0.1:8191/?k=local-demo-code
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: local-superuser-only
+      POSTGRES_DB: demo
+    volumes: ["./infra/hosted-db-init.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app_owner", "-d", "demo"]
+      interval: 2s
+      retries: 30
+  web:
+    build: .
+    image: assist-hosted-web
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:8191:10000"]
+    mem_limit: 512m
+    memswap_limit: 512m
+    environment:
+      DATABASE_URL: postgresql://app_owner:local-only@db:5432/demo
+      ACCESS_CODE: local-demo-code
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GOOGLE_STT_API_KEY: ${GOOGLE_STT_API_KEY}

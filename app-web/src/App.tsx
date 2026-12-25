@@ -4,9 +4,10 @@ import { BackendStatus } from './components/BackendStatus';
 import { FloatingMic } from './components/FloatingMic';
 import { Nav } from './components/Nav';
 import type { Tab } from './components/Nav';
+import { hosted } from './api/client';
 import { useAssistant } from './hooks/useAssistant';
 import { useBackendStatus } from './hooks/useBackendStatus';
-import { dubaiToday } from './i18n';
+import { dubaiToday, translator } from './i18n';
 import { AssistantScreen } from './screens/AssistantScreen';
 import { DetailScreen } from './screens/DetailScreen';
 import type { DetailTarget } from './screens/DetailScreen';
@@ -23,7 +24,13 @@ type Page =
   | { kind: 'detail'; target: DetailTarget }
   | { kind: 'profile'; reference: string };
 
+// Hosted: the model and audio switches are fixed by the server.
 function storedPreferences(): Preferences {
+  const preferences = savedPreferences();
+  return hosted ? { ...preferences, llm: 'cloud', audioMode: 'cloud', sttProvider: 'google' } : preferences;
+}
+
+function savedPreferences(): Preferences {
   try {
     const value = JSON.parse(localStorage.getItem('assistance-preferences') ?? '{}');
     return {
@@ -94,7 +101,8 @@ export function App() {
   }
 
   return (
-    <main className={`phone${assistantOpen ? ' assistant-open' : ''}`}>
+    <main className={`phone${assistantOpen ? ' assistant-open' : ''}${hosted ? ' hosted' : ''}`}>
+      {hosted && <p className="synthetic-label">{translator(lang)('Synthetic data · invented people, not real cases')}</p>}
       {pages.map((page, index) => <div key={`${index}-${page.kind}`} className="screen-layer"
         ref={element => { if (element) element.inert = index !== pages.length - 1; }}
         aria-hidden={index !== pages.length - 1 || undefined}>

@@ -9,9 +9,14 @@ Probe results against LM Studio (Qwen 3.5 4B and 9B, recorded in the Step 4 repo
 - Thinking is ON by default. `reasoning_effort: "none"` turns it off (0 reasoning chars, ~1.5 s).
   "low"/"high", `chat_template_kwargs.enable_thinking` and "/no_think" in the prompt do nothing.
 """
+import logging
 import time
 
 import httpx
+
+from app import limits, settings
+
+log = logging.getLogger("uvicorn.error")
 
 BASE_URL = "http://127.0.0.1:1234"
 _client = None
@@ -161,6 +166,66 @@ def complete_json(messages, json_schema, thinking, model, timeout=None):
         usage = {}
     return {"content": content, "reasoning": notes, "model": model, "ms": round((time.perf_counter() - t) * 1000),
             "thinking_effective": n > 0, "reasoning_tokens": n, "usage": usage}
+
+
+# ---------- cloud LLM: the OpenAI API, structured output (the only LLM in hosted mode) ----------
+OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
+OPENAI_DEFAULT_MODEL = "gpt-6-luna"
+OPENAI_TIMEOUT_S = 25.0
+OPENAI_UNAVAILABLE = "The language model is unavailable right now. Please try again."
+_openai_http = None     # tests inject an httpx.Client with a fake transport
+
+
+def openai_model():
+    return settings.get("OPENAI_MODEL", OPENAI_DEFAULT_MODEL)
+
+
+def openai_configured():
+    return settings.has("OPENAI_API_KEY")
+
+
+def complete_json_openai(messages, json_schema, thinking=0, model=None, timeout=OPENAI_TIMEOUT_S):
+    """Same contract as complete_json. The model fills the QuerySpec; it never writes SQL. `model` is ignored:
+    the server's OPENAI_MODEL decides. Error bodies are logged by status only, never sent to the visitor."""
+    global _openai_http
+    if not openai_configured():
+        raise LLMError("llm_error", "OpenAI is not configured on the server")
+    name = openai_model()
+    body = {"model": name, "messages": messages, "max_completion_tokens": 4000,
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "QuerySpec", "strict": True, "schema": strict_schema(json_schema)}}}
+    effort = settings.get("OPENAI_REASONING_EFFORT", "low")
+    if effort != "default":
+        body["reasoning_effort"] = effort
+    limits.spend("openai")
+    _openai_http = _openai_http or httpx.Client()
+    t = time.perf_counter()
+    try:
+        r = _openai_http.post(OPENAI_CHAT_URL, json=body, timeout=timeout,
+                              headers={"Authorization": f"Bearer {settings.get('OPENAI_API_KEY')}"})
+    except httpx.TimeoutException:
+        raise LLMError("timeout", OPENAI_UNAVAILABLE)
+    except httpx.HTTPError as e:
+        log.warning("OpenAI unreachable: %s", type(e).__name__)
+        raise LLMError("llm_error", OPENAI_UNAVAILABLE)
+    if r.status_code != 200:
+        try:
+            err = r.json()["error"]
+            detail = f"{err.get('code')} {err.get('param')}"
+        except Exception:
+            detail = "no error body"
+        log.warning("OpenAI HTTP %s (%s)", r.status_code, detail)
+        raise LLMError("llm_error", OPENAI_UNAVAILABLE)
+    j = r.json()
+    content = j["choices"][0]["message"].get("content") or ""
+    try:
+        content = _json.dumps(drop_nulls(_json.loads(content)), ensure_ascii=False)
+    except ValueError:
+        pass
+    usage = j.get("usage") or {}
+    return {"content": content, "reasoning": "", "model": name, "ms": round((time.perf_counter() - t) * 1000),
+            "thinking_effective": None,
+            "reasoning_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens", 0), "usage": usage}
 
 
 # ---------- cloud LLM: the Codex CLI on this machine (`codex exec`, ChatGPT login), structured output ----------

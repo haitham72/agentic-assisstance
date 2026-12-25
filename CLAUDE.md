@@ -13,7 +13,7 @@ A bilingual (English / Arabic) voice-first assistant and case-management app ove
 - **Single definitions:** Metrics live only in `app/metrics.py`; periods live only in `app/dates.py`.
 - **SQL cap:** At most 2 data SQL calls per question (person lookup + query, or 1 repair), enforced in `app/agent.py`.
 - **Time & money:** Time uses configured `as_of` (`2026-12-07 23:59:59` Dubai for tests), stored as local `YYYY-MM-DD HH:MM:SS` with half-open `[start, end)` ranges. Never use SQLite `'now'`. Store money as whole AED `INTEGER`s.
-- **Model Cloud = Codex CLI** (`codex exec --output-schema`, `12 s` timeout, 1 fallback to local). **Never use the OpenAI API for the LLM.**
+- **Model Cloud = Codex CLI** (`codex exec --output-schema`, `12 s` timeout, 1 fallback to local). **Never use the OpenAI API for the LLM** locally. Exception: hosted mode (`HOSTED=1`) uses the OpenAI API for the model and Google for audio, and nothing else (Plan/API_CONTRACT.md, Hosted mode).
 - **Audio Cloud = Google Cloud STT v1 & TTS v1**, plus OpenAI transcription (`gpt-4o-mini-transcribe`) as a user-selectable cloud **STT-only** provider (`stt_provider`). Never loop live Google/OpenAI API calls in tests (1 EN + 1 AR live check max; use fake transports in pytest).
 - **Audio playback:** **Never use browser `window.speechSynthesis`.** Only auto-speak voice-initiated questions, using `answer.spoken_summary`.
 - **Sequential benchmarks only:** Never run overlapping LM Studio benchmark runs; gate passes require two consecutive identical sequential runs with 0 wrong numbers.

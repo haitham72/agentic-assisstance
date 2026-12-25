@@ -9,8 +9,9 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "httpx",
-    "mlx-whisper>=0.4.3",
+    "mlx-whisper>=0.4.3; sys_platform == 'darwin'",
     "python-multipart>=0.0.34",
+    "psycopg[binary]>=3.2",
 ]
 
 [dependency-groups]

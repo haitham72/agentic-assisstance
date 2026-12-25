@@ -32,3 +32,8 @@ def get(name, default=None):
 
 def has(name):
     return bool(get(name))
+
+
+def hosted():
+    """HOSTED=1: a public deployment. OpenAI for the model, Google for audio, nothing on this machine."""
+    return str(get("HOSTED", "")).strip().lower() in ("1", "true", "yes")
