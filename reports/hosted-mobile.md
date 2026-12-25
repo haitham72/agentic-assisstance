@@ -11,14 +11,14 @@ Ready to deploy, proven locally in Docker. Not deployed, not pushed.
 - "Synthetic data" label; real-sounding government names and utility removed from data and three document images; person portraits left out of the image.
 
 ## Evidence (25 Dec)
-- Linux tests including Postgres 17: 452 passed. Windows: 439 passed, 10 skipped, 3 failed (the same 3 fail without these changes). Web type-check and build pass.
-- Postgres, non-superuser owner: repeat load safe; another app's `public` table untouched; oracle SQL equals `golden/expected.json`; 59 recorded model outputs give identical results on SQLite and Postgres (54 pass); screens and name matching identical.
-- One live golden run on gpt-6-luna (made on the SQLite build, before the Postgres port): **54/59**, average 1.7 s.
-  - Q004 lifetime total for one person: answered "unsupported" (expected 47000).
-  - Q060 cash share of this year: **wrong number**, cash 100% (expected 27.36%).
-  - Q083 two or more grants with short average gap: right person and gap, count column missing.
-  - Q105 category breakdown for two people: unsupported.
-  - Q107 (Arabic) combined 2024 total for two people: unsupported.
+- Linux tests including Postgres 17: 498 passed. Windows: 484 passed, 11 skipped, 3 failed (the same 3 fail without these changes).
+- Postgres, non-superuser owner: repeat load safe; another app's `public` table untouched; oracle SQL equals `golden/expected.json`; 59 recorded model outputs and the share queries give identical results on SQLite and Postgres (replay: 55 pass).
+- Live golden run on gpt-6-luna against the Postgres build: **55/59**, average 1.8 s (replaces the earlier 54/59 on SQLite).
+  - Q060 cash share: shows the right figure, 27.36% (AED 223,860 of AED 818,170); judged wrong because the oracle expects a row labelled "cash".
+  - Q083: right person and gap, count column missing (unchanged).
+  - Q049 and Q087: answered "unsupported", caused by the new prompt wording. One prompt line was added afterwards and both passed a single live re-check; the full run was not repeated.
+- Shares: a percentage divides by the total without the measured filter, and says "I can't answer that yet" when that total is not certain. Four new share questions live (cash in Arabic, women, surgery within medical, one person) matched SQL.
+- Not covered: a period as the part ("what percentage of this year's cash was in March") cannot be expressed; the answer prints both amounts, so check them.
 - iPhone size, Chromium: typed English and Arabic (RTL), ambiguous name, chart, case record and document, desktop centred; no sideways scroll at 390 px, inputs 16 px or larger, no page errors. WebKit: gate, home and one typed question.
 - Voice, Chromium, **Google stubbed**: English and Arabic recorded in the browser, transcoded to FLAC, answered, reply played after the tap; also the `audio/mp4` recording route (Opus inside, as Chromium produces). Real AAC m4a decoded by ffmpeg and reached Google.
 - Outbound connections seen: api.openai.com and the database only (Google calls when audio is used). No local AI attempts.

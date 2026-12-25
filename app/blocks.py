@@ -41,6 +41,12 @@ def make_block(spec, res, period):
     names = list(spec.metrics)
     first = names[0]
     title = LABELS[first].capitalize()
+    if spec.group_by == "none" and spec.share_of:
+        d = dict(zip(cols, rows[0]))
+        sec = [{"label": title, "value": d[first], "unit": unit_label(first)},
+               {"label": "Total", "value": d["total"], "unit": unit_label(first)}]
+        return {"kind": "kpi", "title": f"Share of {LABELS[first]}", "subtitle": sub,
+                "payload": {"value": d["pct_of_total"], "unit": "%", "secondary": sec}}
     if spec.group_by == "none" and not spec.compare_to:
         row = rows[0]
         secondary = [{"label": LABELS[m].capitalize(), "value": v, "unit": unit_label(m)}

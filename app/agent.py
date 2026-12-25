@@ -157,6 +157,32 @@ def _metric_phrase(m, v):
     return f"{LABELS[m]}: {fmt(v, u)}"
 
 
+def _whole_text(spec):
+    """What the share is divided by, in words."""
+    whole = spec.whole()
+    words = _filter_summary(whole)
+    return f"all matching {words}" if words else "everything"
+
+
+def _render_share(spec, who, label_full, res):
+    """group_by none: the percentage with both amounts, so the denominator is visible."""
+    metric = spec.metrics[0]
+    d = dict(zip(res.columns, res.rows[0]))
+    value, total, pct, u = d[metric], d["total"], d["pct_of_total"], unit(metric)
+    when = _when_clause(spec, label_full, [metric])
+    part = [who] if who and "person" in spec.share_part() else []
+    part += [", ".join(str(x).replace("_", " ") for x in (v if isinstance(v, list) else [v]))
+             for v in (getattr(spec.filters, k) for k in ("gender", "nationality", "category", "subcategory", "status", "tags")
+                       if k in spec.share_part()) if v]
+    prefix = f"{who}: " if who and "person" not in spec.share_part() else ""
+    scope = _filter_summary(spec.whole())
+    scope = f" ({scope})" if scope else ""
+    if pct is None:
+        return f"{prefix}there are no {LABELS[metric]} records{scope}{when}, so there is no percentage."
+    return (f"{prefix}{float(pct):g}% ({'; '.join(part)}): {fmt(value, u)} of {fmt(total, u)} "
+            f"{LABELS[metric]}{scope}{when}.")
+
+
 def render_answer(spec, person, label_full, res):
     who = f"{person['name_en']} ({person['person_reference']})" if person else None
     prefix = f"{who}: " if who else ""
@@ -189,6 +215,8 @@ def render_answer(spec, person, label_full, res):
     if spec.compare_to:
         return _render_compare(spec, who, label_full, res)
     if spec.group_by == "none":
+        if spec.share_of:
+            return _render_share(spec, who, label_full, res)
         parts = [_metric_phrase(m, v) for m, v in zip(names, rows[0])]
         return f"{prefix}{'; '.join(parts)}{flt_txt}{when_txt}."
     if not rows:
@@ -198,12 +226,15 @@ def render_answer(spec, person, label_full, res):
     for i, r in enumerate(rows[:TOP_SHOWN], 1):
         key = f"{r[1]} ({r[0]})" if spec.group_by == "person" else " ".join(str(k) for k in r[:nkeys])
         vals = "; ".join(f"{LABELS[m]} {fmt(v, unit(m))}" for m, v in zip(names, r[nkeys:]))
-        if spec.show_share:
-            vals += f"; share of total {r[-1]:g}%"
+        if spec.is_share():
+            vals = "; ".join(f"{LABELS[m]} {fmt(v, unit(m))}" for m, v in zip(names, r[nkeys:-1]))
+            vals += "; share of total n/a" if r[-1] is None else f"; share of total {float(r[-1]):g}%"
         lines.append(f"{i}. {key}: {vals}")
     first = LABELS[names[0]]
     tied = " (tied)" if spec.include_top_ties and len(rows) > 1 else ""
     more = f"\n(showing {TOP_SHOWN} of {len(rows)}{'+' if res.truncated else ''})" if len(rows) > TOP_SHOWN else ""
+    if spec.is_share():
+        flt_txt = f" (total = {_whole_text(spec)})"
     return f"By {spec.group_by}, {first}{flt_txt}{when_txt}{tied}:\n" + "\n".join(lines) + more
 
 
@@ -310,6 +341,11 @@ def _spoken_phrase(spec, who, res, ar):
     metric = spec.metrics[0]
     kind = unit(metric)
     pos = res.columns.index(metric)
+    if spec.share_part() and count == 1:
+        pct = rows[0][-1]
+        if pct is None:
+            return empty
+        return f"النسبة {float(pct):g} بالمئة من الإجمالي" if ar else f"That is {float(pct):g} percent of the total"
     if spec.group_by != "none":
         singular, plural, group_ar = _SPOKEN_GROUPS[spec.group_by]
         group = singular if count == 1 else plural
@@ -495,7 +531,7 @@ def _group(rows):
 def _named_people_rows(spec, group, res):
     """Grouped by person over named people: someone with no matching records still gets a row
     (0 for counts and sums, n/a otherwise), listed after the others. No extra SQL."""
-    if not (spec.people and group and spec.group_by == "person") or spec.compare_to or spec.show_share or spec.having:
+    if not (spec.people and group and spec.group_by == "person") or spec.compare_to or spec.is_share() or spec.having:
         return res
     shown = {r[0] for r in res.rows}
     zero = [0 if METRICS[m].kind in ("count", "sum") else None for m in spec.metrics]
@@ -791,6 +827,42 @@ def _literal_gender(question, spec):
     return spec.model_copy(update={"filters": spec.filters.model_copy(update={"gender": named[0]})})
 
 
+# A question asking for a share. "بالنسبة" ("as for") is not one.
+_PERCENT = re.compile(r"%|\bper\s?cent\w*|\bpercentages?\b|\bproportion\b|\bfraction\b|\bshare\b"
+                      r"|(?<![\u0600-\u06ff])(?:و|ك)?(?:ال)?نسب[ةه]?(?![\u0600-\u06ff])|بالمئة|بالمائة|في المئة|مئوي|حصة", re.I)
+_SPLIT = re.compile(r"\b(by|per|each|which|breakdown|break|split|percentages)\b|حسب|لكل|توزيع|(?<![\u0600-\u06ff])(أي|اي)\s", re.I)
+NO_TOTAL = "I can't tell which total this percentage should be measured against."
+
+
+def _check_share(question, spec):
+    """A percentage is answered only when its whole is certain. Returns (spec, None) or (spec, reason)."""
+    if spec.mode != "aggregate":
+        return spec, None
+    first = METRICS[spec.metrics[0]]
+    asked = bool(_PERCENT.search(question))
+    if first.kind == "ratio_pct":      # approval rate narrowed to one status is 0% or 100% by construction
+        return spec, NO_TOTAL if spec.filters.status else None
+    if spec.compare_to or not (asked or spec.is_share()):
+        return spec, None
+    part = spec.share_part()
+    if "status" in part and first.where is not None:     # the metric already fixes the status: always 100%
+        return spec, NO_TOTAL
+    if spec.group_by in ("month", "year") and spec.is_share():
+        start, end, _ = dates.resolve(spec.period, AS_OF_DATE)
+        if start is not None and (end - start).days <= (31 if spec.group_by == "month" else 366):
+            return spec, NO_TOTAL       # one month of one month
+    if part or not asked:
+        if part and spec.group_by != "none" and not spec.show_share:
+            spec = spec.model_copy(update={"show_share": True})
+        return spec, None
+    if spec.group_by == "none" or first.kind not in ("count", "sum"):
+        return spec, NO_TOTAL           # nothing says which filter is being measured
+    scope = set(spec.filtered()) - ({"category"} if spec.group_by == "subcategory" else set())
+    if scope and not _SPLIT.search(question):
+        return spec, NO_TOTAL           # "what % went to women", grouped by something else
+    return spec.model_copy(update={"show_share": True}), None
+
+
 def _ask_once(session_id, question, thinking, model, complete, sql_used=0):
     """`model` goes straight to LM Studio; nothing here lists or picks models.
     The LLM is always local (LM Studio). `sql_used`: data SQL calls this question already made."""
@@ -815,7 +887,12 @@ def _ask_once(session_id, question, thinking, model, complete, sql_used=0):
                               sess["context"] if follow_up else None)
     except ValidationError as e:
         return run.error("validate", str(e)[:600])
+    no_total = None
+    if spec.mode != "unsupported":
+        spec, no_total = _check_share(question, spec)
     steps = _steps(query_spec=_spec_json(spec))
+    if no_total:
+        return run.result("unsupported", f"I can't answer that yet: {no_total}", steps=steps)
     if spec.mode == "unsupported":      # honest "can't answer yet": no person lookup, no SQL
         return run.result("unsupported", f"I can't answer that yet: {spec.reason}", steps=steps)
     spoken_ar = bool(re.search(r"[\u0621-\u064a]", question))

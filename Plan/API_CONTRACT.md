@@ -201,3 +201,7 @@ One origin serves the built web app and the API. Model: OpenAI API (`OPENAI_MODE
 Questions are limited to 500 characters, uploads to 5 MB / 60 s. `/api/bench`, `/api/reports`, `/api/questions` are 403; docs routes are off.
 
 Load: the container runs `python scripts/load_data.py --postgres --if-missing` on start. **Reset** (drops and reloads only this app's tables and views, in its own schema): `python scripts/load_data.py --postgres` with `HOSTED=1` and `DATABASE_URL` set. Google audio proof: `python scripts/prove_google.py <url> [code]`.
+
+## Shares (both modes)
+
+`QuerySpec.share_of` names the filters being measured; the whole is the same query without them. With `group_by` none the rows are `[<metric>, total, pct_of_total]` (block `kpi`, unit `%`). Grouped results keep `pct_of_total`. A percentage without a certain total returns `status: "unsupported"`.

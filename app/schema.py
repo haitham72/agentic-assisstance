@@ -15,6 +15,7 @@ Subcategory = Literal[
     "equipment", "small_business_supplies", "training", "workspace"]
 Tag = Literal[tuple(TAGS)]
 Status = Literal["pending", "on_hold", "approved", "paid", "rejected", "cancelled"]
+ShareOf = Literal["category", "subcategory", "status", "gender", "nationality", "tags", "person"]
 
 
 class _Strict(BaseModel):
@@ -71,11 +72,44 @@ class QuerySpec(_Strict):
     # Keep only groups whose metric passes every clause (SQL HAVING). Needs group_by.
     having: list[Having] = Field(default_factory=list, max_length=4)
     show_share: StrictBool = False
+    # A share: these filters are the PART being measured. The whole is the same query without them, so a
+    # percentage is never divided by itself. group_by none gives [value, total, pct_of_total].
+    share_of: list[ShareOf] = Field(default_factory=list, max_length=4)
     compare_to: Optional[Literal["previous_period", "same_period_last_year"]] = None
     # None: month/year groups are chronological, other groups sort by the first metric desc.
     order: Optional[Literal["desc", "asc"]] = None
     limit: StrictInt = Field(default=50, ge=1, le=200)
     include_top_ties: StrictBool = False
+
+    def filtered(self):
+        """Dimensions this spec narrows by."""
+        f = self.filters
+        dims = [d for d in ("category", "subcategory", "status", "gender", "nationality", "tags") if getattr(f, d)]
+        return dims + (["person"] if self.person is not None or self.people else [])
+
+    def share_part(self):
+        """The filters that are being measured (empty: a plain breakdown of everything that matches)."""
+        dims = set(self.share_of)
+        if self.show_share:          # grouped by the thing it is filtered on: that filter is the part
+            if self.group_by in ("category", "subcategory", "person") and self.group_by in self.filtered():
+                dims.add(self.group_by)
+            if self.group_by == "category" and self.filters.subcategory:
+                dims.add("subcategory")
+        if "category" in dims and self.filters.subcategory:      # narrower than the part: not part of the whole
+            dims.add("subcategory")
+        return dims
+
+    def is_share(self):
+        return self.show_share or bool(self.share_of)
+
+    def whole(self):
+        """The same query without the part: what the share is divided by."""
+        part = self.share_part()
+        cleared = {d: [] if d == "tags" else None for d in part if d != "person"}
+        update = {"filters": self.filters.model_copy(update=cleared)}
+        if "person" in part:
+            update.update(person=None, people=[])
+        return self.model_copy(update=update)
 
     @model_validator(mode="after")
     def _check(self):
@@ -103,8 +137,26 @@ class QuerySpec(_Strict):
             raise ValueError("having needs aggregate mode with a group_by")
         if self.having and self.compare_to is not None:
             raise ValueError("having cannot be combined with compare_to")
+        self.share_of = [d for d in dict.fromkeys(self.share_of) if d in self.filtered()]
+        if self.show_share and self.mode == "aggregate" and self.group_by == "none":
+            dims = self.filtered()
+            if not dims:
+                raise ValueError("show_share needs a group_by, or a filter named in share_of")
+            if not self.share_of:        # one narrowing filter (subcategory inside category): it is the part
+                if "subcategory" in dims:
+                    dims = [d for d in dims if d != "category"]
+                if len(dims) == 1:
+                    self.share_of = dims
+            self.show_share = False
+        if self.share_of:
+            if self.mode != "aggregate" or self.compare_to is not None:
+                raise ValueError("share_of needs aggregate mode without compare_to")
+            if METRICS[self.metrics[0]].kind not in ("count", "sum"):
+                raise ValueError("share_of needs a count or sum as the first metric")
+            if self.group_by == "none":
+                self.metrics = self.metrics[:1]
         if self.show_share:
-            if self.mode != "aggregate" or self.group_by == "none":
+            if self.mode != "aggregate":
                 raise ValueError("show_share needs aggregate mode with a group_by")
             if self.compare_to is not None:
                 raise ValueError("show_share cannot be combined with compare_to")

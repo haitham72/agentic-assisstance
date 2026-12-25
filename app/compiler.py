@@ -129,6 +129,18 @@ def _metric_expr(m, src, start, end):
     return func.coalesce(agg(src.c[m.value]).filter(cond), 0)
 
 
+def _total(spec, person_id, metric, start, end):
+    """The share's denominator: `metric` over everything that matches spec.whole(), as a scalar subquery."""
+    whole = spec.whole()
+    src = A.alias("whole")
+    pid = None if "person" in spec.share_part() else person_id
+    stmt = select(_metric_expr(metric, src, start, end)).select_from(src)
+    where = _base_where(whole, pid, src)
+    if where:
+        stmt = stmt.where(and_(*where))
+    return stmt.correlate(None).scalar_subquery()
+
+
 def _contributes(m, src, start, end):
     """True-count of rows feeding a metric (used to drop empty groups)."""
     if m.kind in GAP_KINDS:
@@ -188,9 +200,12 @@ def build(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as
 
     exprs = [_metric_expr(m, src, start, end).label(m.name) for m in metrics]
     columns = key_names + [m.name for m in metrics]
-    if spec.show_share:   # first metric's share of the total over all returned groups, in SQL
-        exprs.append(round2(100.0 * exprs[0].element / func.nullif(func.sum(exprs[0].element).over(), 0))
-                     .label("pct_of_total"))
+    if spec.is_share():   # first metric divided by the same metric over the whole (the query without its part)
+        total = _total(spec, person_id, first, start, end)
+        if not group_cols:
+            exprs.append(total.label("total"))
+            columns.append("total")
+        exprs.append(round2(100.0 * exprs[0].element / func.nullif(total, 0)).label("pct_of_total"))
         columns.append("pct_of_total")
     prev = None
     if spec.compare_to:
@@ -209,6 +224,8 @@ def build(spec: QuerySpec, person_id: Optional[Union[str, list[str]]] = None, as
         src.join(RT, RT.c.request_id == src.c.assistance_id) if spec.group_by == "tag" else src)
     if where:
         stmt = stmt.where(and_(*where))
+    if spec.group_by == "tag" and "tags" in spec.share_part():
+        stmt = stmt.where(RT.c.tag.in_(spec.filters.tags))
     if not group_cols:
         return stmt, columns, spec.limit
 

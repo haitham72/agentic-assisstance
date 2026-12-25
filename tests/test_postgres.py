@@ -149,3 +149,28 @@ def test_screens_search_and_name_matching_are_identical_on_postgres(pg, built, m
     post = snapshot()
     people._directory.clear(), people._indexes.clear()
     assert lite == post
+
+
+def test_shares_are_identical_on_postgres(pg, built, monkeypatch):
+    from app import compiler
+    from app.schema import QuerySpec
+    year = {"mode": "preset", "preset": "this_year"}
+    specs = [dict(filters={"category": "cash"}, share_of=["category"]),
+             dict(filters={"category": "cash"}, group_by="category", show_share=True),
+             dict(filters={"category": "medical", "subcategory": "surgery"}, share_of=["subcategory"]),
+             dict(filters={"tags": ["burn"]}, share_of=["tags"], metrics=["request_count"]),
+             dict(filters={"tags": ["burn"]}, group_by="tag", share_of=["tags"], metrics=["request_count"],
+                  period={"mode": "preset", "preset": "all_time"}),
+             dict(person={"reference": "P001"}, share_of=["person"]),
+             dict(group_by="month", show_share=True)]
+    for extra in specs:
+        spec = QuerySpec.model_validate({"person": None, "metrics": ["paid_aed"], "period": year, **extra})
+        pid = None
+        got = []
+        for postgres in (False, True):
+            use(monkeypatch, pg, built, postgres)
+            if spec.person:
+                pid = people.find_by_reference("P001")[0]["person_id"]
+            got.append(compiler.run(spec, pid).rows)
+        assert got[0] == got[1] and got[0], extra
+    people._directory.clear(), people._indexes.clear()

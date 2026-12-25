@@ -34,8 +34,9 @@ EXAMPLES = [
       "period": {"mode": "calendar_year", "year": 2025}, "filters": {"category": ["cash", "medical"]}, "group_by": "person"}),
     ("How often has P017 been paid ever?", None,
      {"person": {"reference": "P017"}, "metrics": ["paid_count"], "period": {"mode": "preset", "preset": "all_time"}}),
-    ("How much was Layla Hamdan given in total this month?", None,
-     {"person": {"name": "Layla Hamdan"}, "metrics": ["paid_aed"], "period": {"mode": "preset", "preset": "this_month"}}),
+    ("What percentage of last month's money was office help?", None,
+     {"person": None, "metrics": ["paid_aed"], "period": {"mode": "preset", "preset": "last_month"},
+      "filters": {"category": "office"}, "share_of": ["category"]}),
     ("How much did P019 actually receive in Q2 2025?", None,
      {"person": {"reference": "P019"}, "metrics": ["paid_aed"],
       "period": {"mode": "absolute", "start": "2025-04-01", "end": "2025-07-01"}}),
@@ -47,9 +48,6 @@ EXAMPLES = [
     ("Who got the highest total paid out so far this year?", None,
      {"person": None, "metrics": ["paid_aed"], "group_by": "person", "order": "desc", "include_top_ties": True,
       "period": {"mode": "preset", "preset": "this_year"}}),
-    ("Which beneficiary had the biggest payouts in the previous month?", None,
-     {"person": None, "metrics": ["paid_aed"], "group_by": "person", "order": "desc", "include_top_ties": True,
-      "period": {"mode": "preset", "preset": "last_month"}}),
     ("Give me paid totals for every month of 2025.", None,
      {"person": None, "metrics": ["paid_aed"], "period": {"mode": "calendar_year", "year": 2025}, "group_by": "month"}),
     ("Show paid totals by category during Q4 2024.", None,
@@ -116,21 +114,23 @@ RULES
 - Vocabulary: "grants", "paid grants" = paid_count. "receive", "received", "got", "given", "paid", "how much assistance" = paid_aed (gross). Only "net", "after refunds" or "minus refunds" = net_paid_aed. "requests", "applications", "asked" = request_count. "how many people / beneficiaries / women / men" (counting people) = distinct_people (or distinct_recipients if paid). "interval", "grant interval", "average interval" = avg_gap_days (group_by "none" for a person). "When did X first / last receive" = first_paid_date / last_paid_date. Arabic: "كم منحة" / "عدد المنح" = paid_count; "كم مبلغ" / "كم استلم من المال" = paid_aed.
 - "mode": "aggregate" (numbers, default), "list" (show the individual requests, newest first) or "gaps" (one person's paid dates with the days since their previous paid grant; needs a person, metrics []).
 - period is ALWAYS required. Use the time wording of the question (this year, last month, in 2024, last 30 days, ...). A question with no time wording at all means {{"mode":"preset","preset":"all_time"}}, written out explicitly.
-- A duration describing the dataset or archive (such as "the three-year archive") means its full coverage: use preset all_time. Use a relative period only for an explicit window such as "the past three years".
+- "since registration", "ever", "lifetime", "to date", "منذ التسجيل" = all_time.
+- A duration naming the archive ("the three-year archive") = all_time; "the past three years" is a relative window.
 - "this year", "last year", "this month", "last month", "today", "yesterday": ALWAYS use mode preset, never calendar_year, calendar_month or absolute.
 - group_by: "none" (default), "person" (who / top / ranking), "category", "subcategory", "month", "year". "yearly", "by year", "each year" = group_by "year" with all_time (unless a range is given, never this_year). Month and year groups use the metric's own date.
 - Ranking ("who ... most / largest / highest", "top beneficiary", "biggest"): ALWAYS group_by person, order desc, include_top_ties true, the metric asked about, AND the period. "which month/category ... highest/most/lowest": group_by month/category, order desc/asc, include_top_ties true. "Top N" = limit N, no ties. "break down ... by category" uses ["paid_count", "paid_aed"]. "order" sorts by the FIRST METRIC VALUE, not by date. For "per month", "monthly", "each year" breakdowns leave "order" out and never use include_top_ties.
+- "How much of ... was refunded" asks refunded_aed (an amount). "including empty months" = group_by month.
 - filters: category (cash|medical|office), subcategory, status (pending|on_hold|approved|paid|rejected|cancelled), nationality, gender (male|female). Use them for "medical assistance", "office help" / "work support" (= office), "rejected", "on hold", "Egyptian", "women" etc. Several categories ("cash and medical") = a list: {{"category":["cash","medical"]}}.
 - limit: 1 to 200 (default 50).
 - compare_to: for "compared with / vs / more than before / than last year": set period to the CURRENT period and compare_to to "same_period_last_year" or "previous_period" (e.g. this month vs last month). Python adds the previous value, difference and percent change.
 - having: for "who has more than / at least / fewer than N ..." add group_by person and having clauses [{{"metric":..., "op":"gt|gte|lt|lte|eq", "value":N}}]; the metric can also be one not listed in metrics (e.g. paid_count with metrics [paid_aed]).
 - tags: a case-type filter: filters.tags (all must match), group_by "tag" counts cases per tag. Tags: {tag_list}. "burn cases" = request_count with tags [burn]; "top issues for divorced women" = group_by tag, request_count, filters tags [divorced] and gender female.
-- show_share: for "what percent / share of the total ... went to X": group_by category (or person, subcategory), first metric the amount or count, show_share true. The answer row for X has pct_of_total.
+- Shares ("percent / share / نسبة that was X"): filter to X and name its field in share_of (the part; "person" for a named person); other filters are scope. Each group's share: group_by + show_share.
 - If the question needs something these fields cannot express (a forecast, a ratio of two other metrics or ratio, anything not listed here), do NOT guess a different query: reply with "mode":"unsupported" and a short "reason" (person null, metrics [], period all_time). A wrong number is worse than "I can't answer that yet".
 
 PERSON
 - If the user gave an Emirates ID (784-YYYY-NNNNNNN-C) use person.emirates_id. If the user wrote a name, copy it exactly as written into person.name (e.g. {{"name":"Saeed"}}). If they wrote a reference like P017, use person.reference. Never invent a reference. Never pick between people with the same name: Python asks the user.
-- 2-5 named people ("X and Y"): person null, people [{{"name":"X"}},{{"name":"Y"}}]; "compare"/"each"/"vs" = group_by person.
+- 2-5 named people ("X and Y"): person null, people [{{"name":"X"}},{{"name":"Y"}}]; "compare"/"each"/"vs" = group_by person; "together"/"combined"/"معاً" = group_by none; their totals by category = group_by category.
 - "the Sheikh", "we", "us", "the office", "the organisation" mean everyone: "person": null. No person mentioned = "person": null (all people). "person" is always required.
 - Follow-ups ("he", "his", "and last year?", "what about medical only?"): the message ends with a Context line. Reuse its person (as person.reference) and its previous query, changing only what the user mentions. A new name replaces the context person.
 

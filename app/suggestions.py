@@ -64,7 +64,7 @@ def variant(spec: QuerySpec, key: str) -> QuerySpec:
     """The QuerySpec the chip stands for. ValueError if it does not apply or would be invalid."""
     d = spec.model_dump(mode="json", exclude_none=False)
     m0 = spec.metrics[0] if spec.metrics else None
-    d.update(compare_to=None, show_share=False, having=[], include_top_ties=False, order=None, mode="aggregate",
+    d.update(compare_to=None, show_share=False, share_of=[], having=[], include_top_ties=False, order=None, mode="aggregate",
              reason=None)
     if key == "by_category":
         d.update(group_by="category", limit=50)
